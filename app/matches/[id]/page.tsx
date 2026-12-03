@@ -15,6 +15,7 @@ import {
   getCompany,
   getLatestInvite,
   getNdaState,
+  getScope,
   getMessages,
 } from "@/lib/data";
 import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
@@ -22,6 +23,9 @@ import { formatDay, formatTime } from "@/lib/format";
 import { ndaSigned } from "@/lib/nda";
 import { CALL_MINUTES } from "@/lib/pipeline";
 import { NdaCard } from "@/components/nda-card";
+import { ScopeCard } from "@/components/scope-card";
+import { draftFrom } from "@/lib/scope";
+import type { DataDetails } from "@/lib/nda";
 import { getIdentity, getRole } from "@/lib/role";
 import { PageSkeleton } from "@/components/skeleton";
 
@@ -104,6 +108,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
     getCallOutcomes(match.id),
     getNdaState(match.id),
   ]);
+  const scope = await getScope(match.id);
   const company = await getCompany(challenge.companyId);
 
   return (
@@ -155,6 +160,19 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
             data={nda.data}
           />
         )}
+        {(match.status === "scoping" || match.status === "project") && (
+          <ScopeCard
+            matchId={match.id}
+            viewer="company"
+            identity={identity}
+            status={match.status}
+            ndaSigned={ndaSigned(nda.signatures)}
+            counterpart={shortName(lab.lead)}
+            versions={scope.versions}
+            comments={scope.comments}
+            prefill={scopePrefill(challenge, lab.capacity, nda.data)}
+          />
+        )}
         <WhyMatched lab={lab} match={match} />
       </MatchDetails>
     </>
@@ -166,12 +184,13 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
   if (!found) notFound();
   const { match, challenge, company } = found;
 
-  const [messages, invite, lab, outcomes, nda] = await Promise.all([
+  const [messages, invite, lab, outcomes, nda, scope] = await Promise.all([
     getMessages(match.id),
     getLatestInvite(match.id),
     getLab(match.labId),
     getCallOutcomes(match.id),
     getNdaState(match.id),
+    getScope(match.id),
   ]);
 
   return (
@@ -220,6 +239,19 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
             counterpart={shortName(company.contact)}
             signatures={nda.signatures}
             data={nda.data}
+          />
+        )}
+        {(match.status === "scoping" || match.status === "project") && (
+          <ScopeCard
+            matchId={match.id}
+            viewer="researcher"
+            identity={identity}
+            status={match.status}
+            ndaSigned={ndaSigned(nda.signatures)}
+            counterpart={shortName(company.contact)}
+            versions={scope.versions}
+            comments={scope.comments}
+            prefill={scopePrefill(challenge, lab.capacity, nda.data)}
           />
         )}
         <ChallengeDetails challenge={challenge} match={match} />
@@ -376,4 +408,17 @@ function ChallengeDetails({ challenge, match }: { challenge: Challenge; match: M
       ]}
     />
   );
+}
+
+// The lab's starting draft: the challenge, the lab's capacity and the shared data details.
+function scopePrefill(challenge: Challenge, capacity: string, data: DataDetails) {
+  return draftFrom({
+    duration: challenge.duration,
+    goal: challenge.goal,
+    capacity,
+    engagementType: challenge.engagementType,
+    budget: "",
+    dataWhat: data.what,
+    dataAccess: data.access,
+  });
 }

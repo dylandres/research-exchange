@@ -93,7 +93,8 @@ export function MatchDetails({
   const step = invited ? Math.max(currentStep(status), 2) : currentStep(status);
   const turn = callTurn(status, invited?.status);
   // The intro call has happened: ask how it went, then scoping or closed (build plan #16 part A).
-  const afterCall = status === "scoping" || status === "closed" || (status === "intro_scheduled" && callEnded);
+  const afterCall =
+    status === "scoping" || status === "project" || status === "closed" || (status === "intro_scheduled" && callEnded);
   const replies = quickReplies({
     ...replyContext,
     viewer,
@@ -168,7 +169,11 @@ export function MatchDetails({
           ? ndaSigned
             ? "NDA signed · scope next"
             : "NDA and scope next"
-          : "",
+          : i === 3 && status === "project"
+            ? "Scope accepted"
+            : i === 4 && status === "project"
+              ? "Started"
+              : "",
   }));
 
   const banner =
@@ -357,10 +362,14 @@ export function MatchDetails({
               {closedBy && outcomes[closedBy]?.reason ? ` (${outcomes[closedBy]?.reason})` : ""}. This match is closed
               for both sides.
             </p>
-          ) : status === "scoping" ? (
+          ) : status === "scoping" || status === "project" ? (
             <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
               <CheckCircle2 className="size-5 shrink-0 fill-emerald-600 text-white" />
-              <span>You both chose to continue. Next: sign the NDA, then agree on a written plan with milestones.</span>
+              <span>
+                {status === "project"
+                  ? "You both accepted the scope. The project has started; the accepted plan is below."
+                  : "You both chose to continue. Next: sign the NDA, then agree on a written plan with milestones."}
+              </span>
             </p>
           ) : afterCall ? (
             <div className="mt-3 flex flex-col gap-3 text-sm">

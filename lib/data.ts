@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { pool } from "@/lib/db";
 import type { FunnelCounts } from "@/lib/metrics";
 import type { DataDetails, Signatures } from "@/lib/nda";
+import type { ScopeComment, ScopeVersion } from "@/lib/scope";
 import type { CallOutcome, CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
@@ -24,6 +25,18 @@ const needsAnswer = (side: "company" | "researcher") => `(m.status = 'intro_sche
   AND (SELECT starts_at FROM intro_invites WHERE match_id = m.id ORDER BY created_at DESC LIMIT 1)
     + interval '30 minutes' <= now()
   AND NOT EXISTS (SELECT 1 FROM call_outcomes o WHERE o.match_id = m.id AND o.side = '${side}'))`;
+// What this side has to do with the scope, as a list label, or NULL (build plan #16 part C).
+const latestSentScope = `(SELECT id FROM scopes WHERE match_id = m.id AND sent_at IS NOT NULL ORDER BY version DESC LIMIT 1)`;
+const accepted = (side: string) =>
+  `EXISTS (SELECT 1 FROM scope_acceptances a WHERE a.scope_id = ${latestSentScope} AND a.side = '${side}')`;
+const bothSigned = `(SELECT count(*) FROM nda_signatures n WHERE n.match_id = m.id) = 2`;
+const scopeTodo = (side: "company" | "researcher") =>
+  side === "company"
+    ? `CASE WHEN m.status = 'scoping' AND ${latestSentScope} IS NOT NULL AND NOT ${accepted("company")}
+         THEN 'Review the scope' END`
+    : `CASE WHEN m.status = 'scoping' AND ${bothSigned} AND ${latestSentScope} IS NULL THEN 'Draft the scope'
+         WHEN m.status = 'scoping' AND ${accepted("company")} AND NOT ${accepted("researcher")}
+         THEN 'Accept the scope' END`;
 // True when the match is in scoping and this side hasn't signed the NDA (build plan #16 part B).
 const ndaToSign = (side: "company" | "researcher") => `(m.status = 'scoping'
   AND NOT EXISTS (SELECT 1 FROM nda_signatures n WHERE n.match_id = m.id AND n.side = '${side}'))`;
@@ -71,11 +84,12 @@ export async function getBadgeCounts(role: "company" | "researcher") {
          FROM matches m JOIN challenges c ON c.id = m.challenge_id
          WHERE c.company_id = $1 AND (m.status = 'interested'
            OR (m.status = 'intro_scheduled' AND ${latestCall} = 'declined') OR ${needsAnswer("company")}
-           OR ${ndaToSign("company")})`
+           OR ${ndaToSign("company")} OR ${scopeTodo("company")} IS NOT NULL)`
       : // New Matches: unanswered challenges. Conversations: invites, or calls to say how they went.
         `SELECT count(*) FILTER (WHERE m.status = 'notified')::int AS main,
            count(*) FILTER (WHERE (m.status = 'intro_scheduled' AND ${latestCall} = 'pending')
-             OR ${needsAnswer("researcher")} OR ${ndaToSign("researcher")})::int AS conversations
+             OR ${needsAnswer("researcher")} OR ${ndaToSign("researcher")}
+             OR ${scopeTodo("researcher")} IS NOT NULL)::int AS conversations
          FROM matches m WHERE m.lab_id = $1`,
     [role === "company" ? await getCompanyId() : await getLabId()],
   );
@@ -133,6 +147,7 @@ export type MatchSummary = Match & {
   callStatus: CallStatus | null;
   needsAnswer: boolean;
   ndaToSign: boolean;
+  scopeTodo: string | null;
   challengeTitle: string;
   labName: string;
   labLead: string;
@@ -146,7 +161,7 @@ export async function getCompanyMatches() {
     `SELECT ${matchColumns}, c.title AS "challengeTitle", l.name AS "labName", l.lead AS "labLead",
        (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
        ${latestCall} AS "callStatus", ${needsAnswer("company")} AS "needsAnswer",
-       ${ndaToSign("company")} AS "ndaToSign"
+       ${ndaToSign("company")} AS "ndaToSign", ${scopeTodo("company")} AS "scopeTodo"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN labs l ON l.id = m.lab_id
@@ -181,6 +196,7 @@ export type ConversationSummary = Match & {
   callStatus: CallStatus | null;
   needsAnswer: boolean;
   ndaToSign: boolean;
+  scopeTodo: string | null;
   challengeTitle: string;
   companyName: string;
   companyInitial: string;
@@ -196,11 +212,11 @@ export async function getLabConversations() {
        co.initial AS "companyInitial", co.color AS "companyColor", co.contact,
        (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
        ${latestCall} AS "callStatus", ${needsAnswer("researcher")} AS "needsAnswer",
-       ${ndaToSign("researcher")} AS "ndaToSign"
+       ${ndaToSign("researcher")} AS "ndaToSign", ${scopeTodo("researcher")} AS "scopeTodo"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
-     WHERE m.lab_id = $1 AND m.status IN ('interested', 'intro_scheduled', 'scoping', 'closed')
+     WHERE m.lab_id = $1 AND m.status IN ('interested', 'intro_scheduled', 'scoping', 'project', 'closed')
      ORDER BY m.interested_at DESC NULLS LAST, m.score DESC`,
     [await getLabId()],
   );
@@ -331,4 +347,25 @@ export async function getNdaState(matchId: string): Promise<{ signatures: Signat
     signatures: Object.fromEntries(signatures.map(({ side, ...sig }) => [side, sig])),
     data: data ?? { what: "", format: "", size: "", access: "" },
   };
+}
+
+// Every version of a match's scope, oldest first, with who accepted each, and the comments
+// (build plan #16 part C). Callers must already have checked the match is the viewer's.
+export async function getScope(matchId: string): Promise<{ versions: ScopeVersion[]; comments: ScopeComment[] }> {
+  const [versions, comments] = await Promise.all([
+    query<ScopeVersion>(
+      `SELECT s.id, s.version, s.approach, s.milestones, s.timeline, s.team, s.engagement, s.data,
+         s.ip_terms AS "ipTerms", s.ip_notes AS "ipNotes", s.sent_at AS "sentAt",
+         coalesce((SELECT array_agg(side ORDER BY side) FROM scope_acceptances WHERE scope_id = s.id), '{}') AS "acceptedBy"
+       FROM scopes s WHERE s.match_id = $1 ORDER BY s.version`,
+      [matchId],
+    ),
+    query<ScopeComment>(
+      `SELECT c.id, s.version, c.section, c.side, c.body
+       FROM scope_comments c JOIN scopes s ON s.id = c.scope_id
+       WHERE s.match_id = $1 ORDER BY c.created_at`,
+      [matchId],
+    ),
+  ]);
+  return { versions, comments };
 }

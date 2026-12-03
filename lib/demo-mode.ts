@@ -60,6 +60,9 @@ export async function resetDemoData() {
     await client.query(`DELETE FROM messages WHERE source = 'demo'`);
     await client.query(`DELETE FROM call_outcomes WHERE source = 'demo'`);
     await client.query(`DELETE FROM nda_signatures WHERE source = 'demo'`);
+    await client.query(`DELETE FROM scope_acceptances WHERE source = 'demo'`);
+    await client.query(`DELETE FROM scope_comments WHERE source = 'demo'`);
+    await client.query(`DELETE FROM scopes WHERE source = 'demo'`);
     await client.query(`DELETE FROM intro_invites WHERE source = 'demo'`);
     // Deleting a demo challenge also deletes its matches, messages and invites (ON DELETE CASCADE).
     await client.query(`DELETE FROM challenges WHERE source = 'demo'`);

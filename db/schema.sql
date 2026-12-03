@@ -125,7 +125,7 @@ ALTER TABLE challenges ADD COLUMN IF NOT EXISTS hours_per_week text NOT NULL DEF
 -- which labs can't see, until the team sends them from /admin.
 ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_status_check;
 ALTER TABLE matches ADD CONSTRAINT matches_status_check
-  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled', 'scoping', 'closed'));
+  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled', 'scoping', 'project', 'closed'));
 
 CREATE TABLE IF NOT EXISTS settings (
   key   text PRIMARY KEY,
@@ -169,3 +169,39 @@ ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_what text NOT NULL DEFAULT '';
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_format text NOT NULL DEFAULT '';
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_size text NOT NULL DEFAULT '';
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_access text NOT NULL DEFAULT '';
+
+-- Dec 3: the written scope (build plan #16 part C). Each row is a version; the latest one may be
+-- the lab's unsent draft (sent_at NULL). Both sides accepting the same version starts the project.
+CREATE TABLE IF NOT EXISTS scopes (
+  id          text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  match_id    text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  version     integer NOT NULL,
+  approach    text NOT NULL DEFAULT '',
+  milestones  jsonb NOT NULL DEFAULT '[]',
+  timeline    text NOT NULL DEFAULT '',
+  team        text NOT NULL DEFAULT '',
+  engagement  text NOT NULL DEFAULT '',
+  data        text NOT NULL DEFAULT '',
+  ip_terms    text NOT NULL DEFAULT '',
+  ip_notes    text NOT NULL DEFAULT '',
+  sent_at     timestamptz,
+  source      text NOT NULL DEFAULT 'live',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (match_id, version)
+);
+CREATE TABLE IF NOT EXISTS scope_comments (
+  id         text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  scope_id   text NOT NULL REFERENCES scopes (id) ON DELETE CASCADE,
+  section    text NOT NULL,
+  side       text NOT NULL CHECK (side IN ('company', 'researcher')),
+  body       text NOT NULL,
+  source     text NOT NULL DEFAULT 'live',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS scope_acceptances (
+  scope_id    text NOT NULL REFERENCES scopes (id) ON DELETE CASCADE,
+  side        text NOT NULL CHECK (side IN ('company', 'researcher')),
+  source      text NOT NULL DEFAULT 'live',
+  accepted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (scope_id, side)
+);

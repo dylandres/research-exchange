@@ -34,7 +34,15 @@ describe("pipeline", () => {
 
   it("labels every status for both sides", () => {
     for (const role of ["company", "researcher"] as const) {
-      for (const status of ["suggested", "notified", "interested", "intro_scheduled", "scoping", "closed"] as const) {
+      for (const status of [
+        "suggested",
+        "notified",
+        "interested",
+        "intro_scheduled",
+        "scoping",
+        "project",
+        "closed",
+      ] as const) {
         expect(statusLabels[role][status]).toBeTruthy();
       }
     }
@@ -99,6 +107,11 @@ describe("after the intro call", () => {
     expect(matchLabel("company", "intro_scheduled", "accepted", true)).toBe("How did the call go?");
     // New Dec 3 (#16 part B): a scoping match waiting for your signature.
     expect(matchLabel("researcher", "scoping", "accepted", false, true)).toBe("Sign the NDA");
+    // New Dec 3 (#16 part C): the scope's to-do, and the project step.
+    expect(matchLabel("company", "scoping", "accepted", false, false, "Review the scope")).toBe("Review the scope");
+    expect(matchLabel("company", "project")).toBe("Project");
+    expect(currentStep("project")).toBe(4);
+    expect(isConversationOpen("project")).toBe(true);
   });
 
   it("keeps the chat open in scoping and read-only once closed", () => {

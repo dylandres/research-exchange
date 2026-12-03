@@ -44,7 +44,8 @@ export type Challenge = {
   intake?: IntakeAnswers; // the rest of the intake form, when read from the database
 };
 
-export type MatchStatus = "suggested" | "notified" | "interested" | "intro_scheduled" | "scoping" | "closed";
+export type MatchStatus =
+  "suggested" | "notified" | "interested" | "intro_scheduled" | "scoping" | "project" | "closed";
 
 export type Match = {
   id: string;

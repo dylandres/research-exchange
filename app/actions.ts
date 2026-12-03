@@ -42,6 +42,15 @@ import {
 import { rememberForDemo, resetDemoData, writeSource } from "@/lib/demo-mode";
 import { isBookable } from "@/lib/slots";
 import { canShareData, signedMessage, type DataDetails } from "@/lib/nda";
+import {
+  cleanScope,
+  scopeAcceptedMessage,
+  scopeSections,
+  scopeSentMessage,
+  sendProblems,
+  type ScopeFields,
+  type ScopeSection,
+} from "@/lib/scope";
 import { ADMIN_COOKIE, adminToken, isAdmin, reviewEnabled } from "@/lib/admin";
 
 export async function setRole(formData: FormData) {
@@ -580,6 +589,177 @@ export async function saveDataDetails(matchId: string, details: DataDetails, as:
     `UPDATE matches SET data_what = $2, data_format = $3, data_size = $4, data_access = $5 WHERE id = $1`,
     [matchId, cleanText(details.what), cleanText(details.format), cleanText(details.size), cleanText(details.access)],
   );
+  refresh();
+  return {};
+}
+
+// ---- The written scope (build plan #16 part C) ----
+
+type Db = Pick<import("pg").PoolClient, "query">;
+
+// The match must be this side's, in scoping, with both NDA signatures.
+async function scopeOpen(db: Db, role: Role, matchId: string) {
+  const { rows } = await db.query<{ status: MatchStatus; signed: number }>(
+    `SELECT m.status, (SELECT count(*) FROM nda_signatures WHERE match_id = m.id)::int AS signed
+     FROM matches m JOIN challenges c ON c.id = m.challenge_id
+     WHERE m.id = $1 AND ${role === "company" ? "c.company_id" : "m.lab_id"} = $2
+     FOR UPDATE OF m`,
+    [matchId, role === "company" ? await getCompanyId() : await getLabId()],
+  );
+  if (!rows[0] || rows[0].status !== "scoping" || rows[0].signed < 2) {
+    throw new Error("The scope opens once both sides sign the NDA.");
+  }
+}
+
+async function inTransaction<T>(work: (client: import("pg").PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// Saves the lab's draft: updates the unsent latest version, or starts the next version.
+async function saveDraft(client: Db, matchId: string, fields: ScopeFields, source: string) {
+  const f = cleanScope(fields);
+  const { rows } = await client.query<{ id: string; version: number; sent_at: Date | null }>(
+    `SELECT id, version, sent_at FROM scopes WHERE match_id = $1 ORDER BY version DESC LIMIT 1`,
+    [matchId],
+  );
+  const values = [
+    f.approach,
+    JSON.stringify(f.milestones),
+    f.timeline,
+    f.team,
+    f.engagement,
+    f.data,
+    f.ipTerms,
+    f.ipNotes,
+  ];
+  if (rows[0] && !rows[0].sent_at) {
+    await client.query(
+      `UPDATE scopes SET approach = $2, milestones = $3, timeline = $4, team = $5, engagement = $6, data = $7,
+         ip_terms = $8, ip_notes = $9 WHERE id = $1`,
+      [rows[0].id, ...values],
+    );
+    return { id: rows[0].id, version: rows[0].version, fields: f };
+  }
+  const version = (rows[0]?.version ?? 0) + 1;
+  const {
+    rows: [created],
+  } = await client.query<{ id: string }>(
+    `INSERT INTO scopes (match_id, version, approach, milestones, timeline, team, engagement, data, ip_terms,
+       ip_notes, source)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [matchId, version, ...values, source],
+  );
+  return { id: created.id, version, fields: f };
+}
+
+export async function saveScopeDraft(matchId: string, fields: ScopeFields, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "researcher") return { error: "role" };
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    await scopeOpen(client, "researcher", matchId);
+    await saveDraft(client, matchId, fields, source);
+  });
+  refresh();
+  return {};
+}
+
+// Saves and sends the lab's draft to the company as the next version.
+export async function sendScope(matchId: string, fields: ScopeFields, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "researcher") return { error: "role" };
+  if (sendProblems(cleanScope(fields)).length) throw new Error("The scope isn't ready to send.");
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    await scopeOpen(client, "researcher", matchId);
+    const draft = await saveDraft(client, matchId, fields, source);
+    await client.query(`UPDATE scopes SET sent_at = now() WHERE id = $1`, [draft.id]);
+    await client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, 'researcher', $2, $3)`, [
+      matchId,
+      scopeSentMessage(draft.version),
+      source,
+    ]);
+  });
+  refresh();
+  return {};
+}
+
+// The company comments on one section of the latest sent version.
+export async function commentOnScope(
+  matchId: string,
+  section: ScopeSection,
+  body: string,
+  as: string,
+): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "company") return { error: "role" };
+  const text = cleanText(body);
+  if (!text || !scopeSections.some((s) => s.key === section)) throw new Error("Write a comment on a section.");
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    await scopeOpen(client, "company", matchId);
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT id FROM scopes WHERE match_id = $1 AND sent_at IS NOT NULL ORDER BY version DESC LIMIT 1`,
+      [matchId],
+    );
+    if (!rows[0]) throw new Error("No scope has been sent yet.");
+    await client.query(
+      `INSERT INTO scope_comments (scope_id, section, side, body, source) VALUES ($1, $2, 'company', $3, $4)`,
+      [rows[0].id, section, text, source],
+    );
+  });
+  refresh();
+  return {};
+}
+
+// Accepts a version. Only the latest sent version counts; when both sides accepted it, the
+// match becomes a project.
+export async function acceptScope(matchId: string, version: number, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as) return { error: "role" };
+  const role = await getRole();
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    await scopeOpen(client, role, matchId);
+    const { rows } = await client.query<{ id: string; version: number }>(
+      `SELECT id, version FROM scopes WHERE match_id = $1 AND sent_at IS NOT NULL ORDER BY version DESC LIMIT 1`,
+      [matchId],
+    );
+    if (!rows[0] || rows[0].version !== version) throw new Error("Only the latest version can be accepted.");
+    if (role === "researcher") {
+      const { rowCount: companyAccepted } = await client.query(
+        `SELECT 1 FROM scope_acceptances WHERE scope_id = $1 AND side = 'company'`,
+        [rows[0].id],
+      );
+      if (!companyAccepted) throw new Error("The company accepts the lab's version first.");
+    }
+    const { rowCount } = await client.query(
+      `INSERT INTO scope_acceptances (scope_id, side, source) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+      [rows[0].id, role, source],
+    );
+    if (!rowCount) return;
+    await client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, $2, $3, $4)`, [
+      matchId,
+      role,
+      scopeAcceptedMessage(version),
+      source,
+    ]);
+    const { rows: sides } = await client.query<{ side: Role }>(
+      `SELECT side FROM scope_acceptances WHERE scope_id = $1`,
+      [rows[0].id],
+    );
+    if (sides.length === 2) {
+      await rememberForDemo(client, "match", matchId);
+      await client.query(`UPDATE matches SET status = 'project' WHERE id = $1`, [matchId]);
+    }
+  });
   refresh();
   return {};
 }
