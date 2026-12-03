@@ -11,7 +11,6 @@ import pg from "pg";
 import {
   challenges,
   companies,
-  introCallSlots,
   labs,
   matches,
   messages,
@@ -103,9 +102,6 @@ try {
       body: msg.body,
       sent_at: msg.sentAt,
     });
-  }
-  for (const startsAt of introCallSlots) {
-    await insert("intro_call_slots", { starts_at: startsAt });
   }
 
   await client.query("COMMIT");

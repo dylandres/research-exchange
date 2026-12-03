@@ -33,10 +33,16 @@ export const test = base.extend<{ db: { sql: typeof sql } }>({
 
 export { expect };
 
-// Sign in as a demo role by setting the cookie the role switcher sets.
-export async function asRole(page: Page, role: "company" | "researcher") {
-  await page.context().addCookies([{ name: "rx-role", value: role, url: "http://localhost:3100" }]);
+// Sign in as a demo role, and optionally as a specific company or lab, by setting the
+// cookies the role switcher and account menu set.
+export async function asRole(page: Page, role: "company" | "researcher", account?: string) {
+  const url = "http://localhost:3100";
+  await page.context().addCookies([
+    { name: "rx-role", value: role, url },
+    ...(account ? [{ name: role === "company" ? "rx-company" : "rx-lab", value: account, url }] : []),
+  ]);
 }
 
-export const matchesBadge = (page: Page) =>
-  page.getByRole("link", { name: /Matches/ }).locator("span.rounded-full");
+// The count on a sidebar link, e.g. navBadge(page, "New Matches").
+export const navBadge = (page: Page, label: string) =>
+  page.getByRole("navigation").filter({ visible: true }).getByRole("link", { name: label }).locator("span.rounded-full");

@@ -1,8 +1,10 @@
-import { asRole, expect, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { formatSlot } from "../lib/format.ts";
+import { nextSlots } from "../lib/slots.ts";
 
 test.describe("Match Details (company)", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/matches");
+    await page.goto("/matches/m1");
   });
 
   test("shows the lab that expressed interest and why it matched", async ({ page }) => {
@@ -41,32 +43,68 @@ test.describe("Match Details (company)", () => {
     await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
   });
 
+  test("offers the next three business days, never past times", async ({ page }) => {
+    // Behavior change (Dec 2): times used to be fixed seed rows (Nov 24-30), now always ahead.
+    const expected = nextSlots(new Date()).map(formatSlot);
+    const radios = page.getByRole("radio");
+    await expect(radios).toHaveCount(3);
+    for (const [i, label] of expected.entries()) {
+      const [day, time] = label.replace(" ET", "").split(/, (?=\d{1,2}:)/);
+      await expect(radios.nth(i)).toContainText(day);
+      await expect(radios.nth(i)).toContainText(time);
+    }
+  });
+
   test("saves an intro-call invite and posts it in the chat", async ({ page, db }) => {
+    const [, second] = nextSlots(new Date());
+    const label = formatSlot(second);
+    const day = label.split(/, (?=\d{1,2}:)/)[0];
     const sendInvite = page.getByRole("button", { name: "Send Invite" });
     await expect(sendInvite).toBeDisabled();
 
-    await page.getByRole("radio", { name: /Wed, Nov 25/ }).click();
-    await expect(page.getByRole("radio", { name: /Wed, Nov 25/ })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("radio", { name: new RegExp(day) }).click();
+    await expect(page.getByRole("radio", { name: new RegExp(day) })).toHaveAttribute("aria-checked", "true");
     await sendInvite.click();
 
-    await expect(page.getByRole("status")).toContainText("Invite sent for Wed, Nov 25, 10:30 AM ET");
-    await expect(page.getByText("Invite sent for Wed, Nov 25, 10:30 AM ET", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(`Invite sent for ${label}`);
+    await expect(page.getByText(`Invite sent for ${label}`, { exact: true })).toBeVisible();
 
     await expect
       .poll(async () => (await db.sql<{ status: string }>(`SELECT status FROM matches WHERE id = 'm1'`))[0].status)
       .toBe("intro_scheduled");
     const invites = await db.sql<{ starts_at: Date }>(`SELECT starts_at FROM intro_invites WHERE match_id = 'm1'`);
-    expect(invites.map((i) => i.starts_at.toISOString())).toEqual(["2026-11-25T15:30:00.000Z"]);
+    expect(invites.map((i) => i.starts_at.toISOString())).toEqual([second]);
 
     await page.reload();
-    await expect(page.getByText(/Intro call invite: Wed, Nov 25, 10:30 AM ET/)).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("Invite sent for Wed, Nov 25");
+    await expect(page.getByText(`Intro call invite: ${label}`)).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(`Invite sent for ${day}`);
   });
 
-  test("researchers see a note instead", async ({ page }) => {
-    await asRole(page, "researcher");
-    await page.reload();
-    await expect(page.getByText("The researcher's view of a match isn't built yet.")).toBeVisible();
+  test("shows the step the match is on", async ({ page }) => {
+    const progress = page.getByRole("list", { name: "Progress" });
+    await expect(progress.locator('[aria-current="step"]')).toContainText("Interested");
+  });
+});
+
+// Behavior change (Dec 3): Match Details used to say "Interested" for every match. A lab that
+// hasn't said yes now shows as waiting, and chat and invites stay locked (the server checks too).
+test.describe("Match Details before the lab says yes (company)", () => {
+  test("shows the lab as waiting and locks chat and invites", async ({ page }) => {
+    await page.goto("/matches/m2");
+    await expect(page.getByRole("heading", { name: "NYU Medical Imaging Lab" })).toBeVisible();
+    await expect(page.getByText("Waiting for the lab to respond")).toBeVisible();
+    await expect(page.getByText("Waiting for Dr. Torres to respond")).toBeVisible();
+    await expect(page.getByText("Interested in your challenge")).toHaveCount(0);
+    await expect(page.getByPlaceholder(/Write a message/)).toHaveCount(0);
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Schedule Intro Call" })).toBeDisabled();
+    await expect(page.getByText("You can propose a time once Dr. Torres says yes.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Progress" }).locator('[aria-current="step"]')).toContainText("Matched");
+  });
+
+  test("uses the lab lead's own title", async ({ page }) => {
+    await page.goto("/matches/m3");
+    await expect(page.getByText("Waiting for Prof. Kim to respond")).toBeVisible();
   });
 });
 
@@ -88,11 +126,41 @@ test("a new challenge flows from company to researcher and back", async ({ page 
   await card.getByRole("button", { name: "Express Interest" }).click();
   await expect(card.getByText("Interest sent")).toBeVisible();
 
-  // The company's Matches page now features that match.
+  // My Challenges shows the new challenge first, with that lab's yes.
+  // Behavior change (Dec 2): Matches used to open straight onto this match's details.
   await page.getByRole("button", { name: "Company" }).click();
-  await page.getByRole("link", { name: /Matches/ }).click();
-  await expect(page.getByText("80% match")).toBeVisible();
+  await expect(page).toHaveURL(/\/challenges\/new$/);
+  await page.getByRole("navigation").filter({ visible: true }).getByRole("link", { name: "My Challenges" }).click();
+  await expect(page).toHaveURL(/\/matches$/);
+  const group = page.locator("main section").filter({ visible: true }).first();
+  await expect(group.getByRole("heading")).toHaveText("Explain each alert to radiologists");
+  const row = group.getByRole("link").filter({ hasText: "Applied AI Lab" });
+  await expect(row).toContainText("Interested");
+  await row.click();
+  await expect(page).toHaveURL(/\/matches\/.+/);
+  await expect(page.getByText("80% match").filter({ visible: true })).toBeVisible();
   await expect(page.locator("section").filter({ hasText: "Why this is a strong match" })).toContainText(
     "Medical Imaging",
   );
+
+  // The company writes, and the researcher reads and replies in their Conversations.
+  await page.getByPlaceholder(/Write a message/).fill("Thanks! Could you start in January?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Thanks! Could you start in January?")).toBeVisible();
+  const matchUrl = page.url();
+
+  await page.getByRole("button", { name: "Researcher" }).click();
+  await expect(page).toHaveURL(/\/challenges$/);
+  await page.getByRole("navigation").filter({ visible: true }).getByRole("link", { name: "Conversations" }).click();
+  await page.getByRole("link").filter({ hasText: "Explain each alert to radiologists" }).click();
+  await expect(page).toHaveURL(matchUrl);
+  await expect(page.getByText("Thanks! Could you start in January?").filter({ visible: true })).toBeVisible();
+  await page.getByPlaceholder(/Write a message/).fill("January works for us.");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("January works for us.").filter({ visible: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Company" }).click();
+  await expect(page).toHaveURL(/\/challenges\/new$/);
+  await page.goto(matchUrl);
+  await expect(page.getByText("January works for us.")).toBeVisible();
 });

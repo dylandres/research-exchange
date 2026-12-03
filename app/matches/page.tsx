@@ -1,129 +1,142 @@
 import { Suspense } from "react";
-import { Check } from "lucide-react";
-import { MatchDetails, type ChatMessage, type Slot } from "@/components/match-details";
+import Link from "next/link";
+import { ChevronRight, FlaskConical } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { getFeaturedMatch, getIntroCallSlots, getLab, getLatestInvite, getMessages } from "@/lib/data";
-import { collaborationSteps, type Lab, type Match } from "@/lib/demo-data";
-import { formatDay, formatTime } from "@/lib/format";
+import { getCompanyMatches, getLabConversations, type MatchSummary } from "@/lib/data";
+import type { MatchStatus } from "@/lib/demo-data";
+import { statusLabels } from "@/lib/pipeline";
 import { getRole } from "@/lib/role";
 
-const toSlot = (iso: string): Slot => ({ id: iso, day: formatDay(iso), time: `${formatTime(iso)} ET` });
+const statusColors: Record<MatchStatus, string> = {
+  notified: "bg-zinc-100 text-zinc-600",
+  interested: "bg-emerald-50 text-emerald-700",
+  intro_scheduled: "bg-sky-50 text-sky-700",
+};
 
 export default function MatchesPage() {
   return (
     <>
-      <PageHeader title="Match Details" subtitle="Review the researcher and start the conversation." />
+      <PageHeader
+        byRole={{
+          company: { title: "My Challenges", subtitle: "The labs matched to each challenge." },
+          researcher: { title: "Conversations", subtitle: "Challenges you said yes to." },
+        }}
+      />
       <main className="p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading match...</p>}>
-          <RoleMatch />
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading matches...</p>}>
+          <MatchList />
         </Suspense>
       </main>
     </>
   );
 }
 
-// The role comes from a cookie and the match from the database, so this renders per request.
-async function RoleMatch() {
-  if ((await getRole()) === "researcher") {
+// The role comes from a cookie and the matches from the database, so this renders per request.
+async function MatchList() {
+  if ((await getRole()) === "researcher") return <ConversationList />;
+
+  const matches = await getCompanyMatches();
+  if (matches.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-        The researcher&apos;s view of a match isn&apos;t built yet. Switch to the Company view to
-        see Match Details.
+        No challenges yet.{" "}
+        <Link href="/challenges/new" className="font-medium text-brand hover:underline">
+          Submit a challenge
+        </Link>{" "}
+        to get matched with labs.
       </div>
     );
   }
 
-  // The most recent match a lab said yes to on the demo company's challenges.
-  const match = await getFeaturedMatch();
-  if (!match) {
-    return (
-      <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-        No matches yet. Submit a challenge to get matched with labs.
-      </div>
-    );
+  // Group by challenge, keeping the query's order.
+  const groups = new Map<string, MatchSummary[]>();
+  for (const match of matches) {
+    groups.set(match.challengeTitle, [...(groups.get(match.challengeTitle) ?? []), match]);
   }
-
-  const [lab, messages, slots, invite] = await Promise.all([
-    getLab(match.labId),
-    getMessages(match.id),
-    getIntroCallSlots(),
-    getLatestInvite(match.id),
-  ]);
-  const shortName = `Dr. ${lab.lead.split(" ").at(-1)}`;
-
-  // Show a date line above the first message of each day.
-  const chat: ChatMessage[] = messages.map((m, i) => {
-    const day = formatDay(m.sentAt);
-    return {
-      id: m.id,
-      from: m.from,
-      body: m.body,
-      date: i === 0 || formatDay(messages[i - 1].sentAt) !== day ? day : undefined,
-      time: formatTime(m.sentAt),
-    };
-  });
 
   return (
-    <MatchDetails
-      key={match.id}
-      matchId={match.id}
-      lab={lab}
-      score={match.score}
-      shortName={shortName}
-      messages={chat}
-      slots={slots.map(toSlot)}
-      invite={invite ? toSlot(invite) : null}
-      steps={collaborationSteps}
-    >
-      <WhyMatched lab={lab} match={match} shortName={shortName} />
-    </MatchDetails>
+    <div className="flex max-w-4xl flex-col gap-6">
+      {[...groups].map(([title, group]) => (
+        <section key={title} className="rounded-xl border border-zinc-200 bg-white">
+          <h2 className="border-b border-zinc-100 px-6 py-4 font-semibold text-zinc-900">{title}</h2>
+          <ul className="divide-y divide-zinc-100">
+            {group.map((match) => {
+              return (
+                <li key={match.id}>
+                  <Link
+                    href={`/matches/${match.id}`}
+                    className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50">
+                      <FlaskConical className="size-5 text-brand" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-zinc-900">{match.labName}</p>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                          {match.score}% match
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[match.status]}`}>
+                          {statusLabels.company[match.status]}
+                        </span>
+                      </div>
+                      <p className="text-sm text-zinc-500">{match.labLead}</p>
+                      {match.lastMessage ? (
+                        <p className="mt-1 truncate text-sm text-zinc-600">{match.lastMessage}</p>
+                      ) : null}
+                    </div>
+                    <ChevronRight className="size-4 shrink-0 text-zinc-400" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
-function WhyMatched({ lab, match, shortName }: { lab: Lab; match: Match; shortName: string }) {
-  const rows = [
-    {
-      label: "Shared research areas",
-      value: (
-        <div className="flex flex-wrap gap-1.5">
-          {match.sharedAreas.map((area) => (
-            <span key={area} className="rounded-full border border-brand bg-brand-50 px-2.5 py-0.5 text-xs text-brand">
-              {area}
-            </span>
-          ))}
-        </div>
-      ),
-    },
-    {
-      label: "Relevant work",
-      value: (
-        <ul className="flex flex-col gap-1">
-          {lab.relevantWork.map((work) => (
-            <li key={work} className="flex gap-2">
-              <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-              {work}
-            </li>
-          ))}
-        </ul>
-      ),
-    },
-    { label: "Capacity", value: lab.capacity },
-    { label: "Engagement types", value: lab.engagementTypes.join(", ") },
-    { label: "Data handling", value: lab.dataHandling },
-  ];
+async function ConversationList() {
+  const conversations = await getLabConversations();
+  if (conversations.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
+        No conversations yet. Say yes to a challenge on{" "}
+        <Link href="/challenges" className="font-medium text-brand hover:underline">
+          New Matches
+        </Link>{" "}
+        to start one.
+      </div>
+    );
+  }
 
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-6">
-      <h2 className="text-lg font-semibold text-zinc-900">Why this is a strong match</h2>
-      <p className="mt-1 text-sm text-zinc-500">How {shortName}&apos;s lab lines up with your challenge.</p>
-      <dl className="mt-2 divide-y divide-zinc-100 text-sm">
-        {rows.map((row) => (
-          <div key={row.label} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
-            <dt className="text-zinc-500">{row.label}</dt>
-            <dd className="text-zinc-800">{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <ul className="flex max-w-4xl flex-col divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+      {conversations.map((c) => (
+        <li key={c.id}>
+          <Link href={`/matches/${c.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50">
+            <span
+              className={`flex size-10 shrink-0 items-center justify-center rounded-lg font-semibold text-white ${c.companyColor}`}
+            >
+              {c.companyInitial}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-medium text-zinc-900">{c.challengeTitle}</p>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[c.status]}`}>
+                  {statusLabels.researcher[c.status]}
+                </span>
+              </div>
+              <p className="text-sm text-zinc-500">
+                {c.companyName} · {c.contact}
+              </p>
+              {c.lastMessage ? <p className="mt-1 truncate text-sm text-zinc-600">{c.lastMessage}</p> : null}
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-zinc-400" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

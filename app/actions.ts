@@ -4,15 +4,38 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { pool } from "@/lib/db";
-import { DEMO_COMPANY_ID } from "@/lib/data";
-import type { Lab } from "@/lib/demo-data";
+import type { Lab, MatchStatus, Role } from "@/lib/demo-data";
 import { formatSlot } from "@/lib/format";
 import { cleanText, matchLabs, toLines } from "@/lib/matching";
-import { ROLE_COOKIE, roleHome } from "@/lib/role";
+import { isConversationOpen } from "@/lib/pipeline";
+import {
+  COMPANY_COOKIE,
+  getCompanyId,
+  getIdentity,
+  getLabId,
+  getRole,
+  LAB_COOKIE,
+  ROLE_COOKIE,
+  roleHome,
+} from "@/lib/role";
+import { isBookable } from "@/lib/slots";
 
 export async function setRole(formData: FormData) {
   const role = formData.get("role") === "researcher" ? "researcher" : "company";
   (await cookies()).set(ROLE_COOKIE, role, { maxAge: 60 * 60 * 24 * 365 });
+  redirect(roleHome[role]);
+}
+
+// Sign in as another company (on the company side) or another lab (on the researcher side).
+export async function setAccount(formData: FormData) {
+  const role = await getRole();
+  const id = String(formData.get("account") ?? "");
+  const { rowCount } = await pool.query(
+    role === "company" ? `SELECT 1 FROM companies WHERE id = $1` : `SELECT 1 FROM labs WHERE id = $1`,
+    [id],
+  );
+  if (!rowCount) throw new Error("Unknown account.");
+  (await cookies()).set(role === "company" ? COMPANY_COOKIE : LAB_COOKIE, id, { maxAge: 60 * 60 * 24 * 365 });
   redirect(roleHome[role]);
 }
 
@@ -24,6 +47,8 @@ export async function submitChallenge(input: {
   researchAreas: string[];
   constraints: string;
 }): Promise<{ labs: Lab[] }> {
+  if ((await getRole()) !== "company") throw new Error("Only a company can submit a challenge.");
+  const companyId = await getCompanyId();
   const title = cleanText(input.problem);
   const goal = toLines(input.goal);
   const areas = input.researchAreas.map(cleanText).filter(Boolean).slice(0, 10);
@@ -50,7 +75,7 @@ export async function submitChallenge(input: {
          constraints, duration, details)
        VALUES ($1, $2, 'Pilot Project', $3, $4, $4, $5, $6, $7)
        RETURNING id`,
-      [DEMO_COMPANY_ID, title, goal, areas, constraints, constraints[0] ?? "", constraints.slice(0, 3)],
+      [companyId, title, goal, areas, constraints, constraints[0] ?? "", constraints.slice(0, 3)],
     );
     for (const m of matched) {
       await client.query(
@@ -71,32 +96,55 @@ export async function submitChallenge(input: {
   return { labs: matched.map((m) => m.lab) };
 }
 
+// The status of a match, if it belongs to the signed-in side: one of the signed-in company's
+// challenges, or the signed-in lab. Who you are comes from the cookies, never from the browser.
+async function ownMatchStatus(role: Role, matchId: string) {
+  const { rows } = await pool.query<{ status: MatchStatus }>(
+    role === "company"
+      ? `SELECT m.status FROM matches m JOIN challenges c ON c.id = m.challenge_id
+         WHERE m.id = $1 AND c.company_id = $2`
+      : `SELECT m.status FROM matches m WHERE m.id = $1 AND m.lab_id = $2`,
+    [matchId, role === "company" ? await getCompanyId() : await getLabId()],
+  );
+  return rows[0]?.status;
+}
+
+// The lab says yes to a challenge, which opens the conversation.
 export async function expressInterest(matchId: string) {
+  if ((await getRole()) !== "researcher") throw new Error("Only the lab can express interest.");
   await pool.query(
     `UPDATE matches SET status = 'interested', interested_at = now()
-     WHERE id = $1 AND status = 'notified'`,
-    [matchId],
+     WHERE id = $1 AND lab_id = $2 AND status = 'notified'`,
+    [matchId, await getLabId()],
   );
   refresh();
 }
 
-export async function sendMessage(matchId: string, body: string) {
+// Either side can message once the conversation is open. `as` is who the page was shown as
+// (getIdentity); if the cookies changed since (a switch in another tab of the same browser),
+// refuse instead of saving the message under the wrong person.
+export async function sendMessage(matchId: string, body: string, as: string): Promise<{ error?: "role" }> {
   const text = cleanText(body);
-  if (!text) return;
-  await pool.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, 'company', $2)`, [
+  if (!text) return {};
+  if ((await getIdentity()) !== as) return { error: "role" };
+  const role = await getRole();
+  const status = await ownMatchStatus(role, matchId);
+  if (!status || !isConversationOpen(status)) throw new Error("This conversation isn't open.");
+  await pool.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, $2, $3)`, [
     matchId,
+    role,
     text,
   ]);
   refresh();
+  return {};
 }
 
 // Records the invite and posts it into the conversation.
-export async function sendIntroInvite(matchId: string, startsAt: string) {
-  const { rowCount } = await pool.query(
-    `SELECT 1 FROM intro_call_slots WHERE starts_at = $1`,
-    [startsAt],
-  );
-  if (!rowCount) throw new Error("That time is no longer available.");
+export async function sendIntroInvite(matchId: string, startsAt: string, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "company") return { error: "role" };
+  if (!isBookable(startsAt, new Date())) throw new Error("That time is no longer available.");
+  const status = await ownMatchStatus("company", matchId);
+  if (!status || !isConversationOpen(status)) throw new Error("This lab hasn't said yes yet.");
 
   const client = await pool.connect();
   try {
@@ -117,5 +165,25 @@ export async function sendIntroInvite(matchId: string, startsAt: string) {
   } finally {
     client.release();
   }
+  refresh();
+  return {};
+}
+
+// The lab edits its own profile. Research areas decide which new challenges it's matched to.
+export async function updateLabProfile(input: {
+  focus: string;
+  areas: string[];
+  capacity: string;
+  engagementTypes: string[];
+}) {
+  if ((await getRole()) !== "researcher") throw new Error("Only the lab can edit its profile.");
+  const focus = cleanText(input.focus);
+  const areas = input.areas.map(cleanText).filter(Boolean).slice(0, 10);
+  const engagementTypes = input.engagementTypes.map(cleanText).filter(Boolean).slice(0, 10);
+  if (!focus || areas.length === 0) throw new Error("Add a research focus and at least one area.");
+  await pool.query(
+    `UPDATE labs SET focus = $2, areas = $3, capacity = $4, engagement_types = $5 WHERE id = $1`,
+    [await getLabId(), focus, areas, cleanText(input.capacity), engagementTypes],
+  );
   refresh();
 }

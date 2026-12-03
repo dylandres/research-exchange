@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { CalendarDays, CheckCircle2, FileText, FlaskConical, Lock, Send, Video } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, Lock, Send, Video } from "lucide-react";
 import { sendIntroInvite, sendMessage } from "@/app/actions";
-import type { Lab, Role } from "@/lib/demo-data";
+import type { MatchStatus, Role } from "@/lib/demo-data";
+import { currentStep, isConversationOpen, pipelineSteps } from "@/lib/pipeline";
+import { RoleChangedNotice } from "@/components/auto-refresh";
 import { StepList } from "@/components/collaboration-steps";
 
 export type ChatMessage = { id: string; from: Role; body: string; date?: string; time: string };
@@ -11,40 +14,55 @@ export type Slot = { id: string; day: string; time: string };
 
 type Props = {
   matchId: string;
-  lab: Lab;
-  score: number;
-  shortName: string; // e.g. "Dr. Morgan"
+  viewer: Role;
+  identity: string; // who the page was shown as (getIdentity), checked again on every send
+  status: MatchStatus;
+  // The other side of the conversation.
+  counterpart: { name: string; subtitle: string; initials: string; shortName: string };
   messages: ChatMessage[];
-  slots: Slot[];
-  invite: Slot | null; // the latest invite already sent, if any
-  steps: { title: string; description: string }[];
-  // The "Why this is a strong match" card (server-rendered content).
+  slots: Slot[]; // times the company can offer (unused for the researcher)
+  invite: Slot | null; // the latest invite sent, if any
+  // Server-rendered pieces: the top card's content, links beside it, and cards below it.
+  summary: ReactNode;
+  links?: ReactNode;
   children?: ReactNode;
 };
 
-const quickReplies = ["Propose an intro call", "Ask about approach", "Explain data access"];
+const quickReplies: Record<Role, string[]> = {
+  company: ["Propose an intro call", "Ask about approach", "Explain data access"],
+  researcher: ["Share relevant work", "Ask about the data", "Confirm the intro call"],
+};
 
 export function MatchDetails({
   matchId,
-  lab,
-  score,
-  shortName,
+  viewer,
+  identity,
+  status,
+  counterpart,
   messages,
   slots,
   invite,
-  steps,
+  summary,
+  links,
   children,
 }: Props) {
   // Saved messages and invites come from the server; new ones show right away while they save.
   const [chat, addMessage] = useOptimistic(messages, (list: ChatMessage[], body: string) => [
     ...list,
-    { id: `pending-${list.length}`, from: "company" as const, body, time: "Sending..." },
+    { id: `pending-${list.length}`, from: viewer, body, time: "Sending..." },
   ]);
   const [invited, setOptimisticInvite] = useOptimistic(invite);
   const [, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
   const [slotId, setSlotId] = useState<string | null>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
+  // Set when the server refuses a send because the role was switched in another tab.
+  // (Live updates come from AutoRefresh in the sidebar.)
+  const [roleChanged, setRoleChanged] = useState(false);
+
+  const open = isConversationOpen(status);
+  const isCompany = viewer === "company";
+  const step = invited ? Math.max(currentStep(status), 2) : currentStep(status);
 
   const send = (body: string) => {
     const text = body.trim();
@@ -52,7 +70,8 @@ export function MatchDetails({
     setDraft("");
     startTransition(async () => {
       addMessage(text);
-      await sendMessage(matchId, text);
+      const result = await sendMessage(matchId, text, identity);
+      if (result.error === "role") setRoleChanged(true);
     });
   };
 
@@ -62,65 +81,71 @@ export function MatchDetails({
     startTransition(async () => {
       setOptimisticInvite(slot);
       addMessage(`Intro call invite: ${slot.day}, ${slot.time} · 30 minutes · Video call`);
-      await sendIntroInvite(matchId, slot.id);
+      const result = await sendIntroInvite(matchId, slot.id, identity);
+      if (result.error === "role") setRoleChanged(true);
     });
   };
 
-  const stepsWithStatus = steps.map((step, i) =>
-    i === 0
-      ? { ...step, description: invited ? `Invite sent for ${invited.day}, ${invited.time}` : "Not scheduled yet" }
-      : step,
+  const steps = pipelineSteps.map((s, i) =>
+    i === 2 && open
+      ? { ...s, description: invited ? `Invite sent for ${invited.day}, ${invited.time}` : "Not scheduled yet" }
+      : s,
   );
+
+  const banner = open
+    ? isCompany
+      ? `${counterpart.shortName} expressed interest in your challenge`
+      : "You said yes to this challenge"
+    : isCompany
+      ? `Waiting for ${counterpart.shortName} to respond`
+      : "You haven't answered this challenge yet";
+
+  if (roleChanged) return <RoleChangedNotice />;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <section className="rounded-xl border border-zinc-200 bg-white p-6">
           <div className="flex flex-col gap-5 sm:flex-row">
-            <span className="flex size-24 shrink-0 items-center justify-center rounded-lg bg-brand-50">
-              <FlaskConical className="size-10 text-brand" />
-            </span>
-
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-start gap-2">
-                <h2 className="flex-1 text-lg font-semibold text-zinc-900">{lab.name}</h2>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                  {score}% match
-                </span>
-              </div>
-              <p className="text-sm font-medium text-zinc-700">{lab.lead}</p>
-              <p className="text-sm text-zinc-500">{lab.leadTitle}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {lab.areas.map((area) => (
-                  <span key={area} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand">
-                    {area}
-                  </span>
-                ))}
-              </div>
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                <span className="size-1.5 rounded-full bg-emerald-600" />
-                Interested in your challenge
+              {summary}
+              <p
+                className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                  open ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"
+                }`}
+              >
+                <span className={`size-1.5 rounded-full ${open ? "bg-emerald-600" : "bg-zinc-400"}`} />
+                {open
+                  ? isCompany
+                    ? "Interested in your challenge"
+                    : "You said yes"
+                  : isCompany
+                    ? "Waiting for the lab to respond"
+                    : "Not answered yet"}
               </p>
             </div>
 
             <div className="flex shrink-0 flex-col gap-2 sm:w-40">
-              <button
-                type="button"
-                onClick={() => {
-                  slotsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                  slotsRef.current?.querySelector("button")?.focus({ preventScroll: true });
-                }}
-                className="flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand/90"
-              >
-                <CalendarDays className="size-4" />
-                Schedule Intro Call
-              </button>
-              <NotBuilt icon={<FileText className="size-4" />}>Send NDA</NotBuilt>
-              <NotBuilt>View Lab Profile</NotBuilt>
+              {isCompany && (
+                <button
+                  type="button"
+                  disabled={!open}
+                  title={open ? undefined : "Available once the lab says yes"}
+                  onClick={() => {
+                    slotsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    slotsRef.current?.querySelector("button")?.focus({ preventScroll: true });
+                  }}
+                  className="flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <CalendarDays className="size-4" />
+                  Schedule Intro Call
+                </button>
+              )}
+              {links}
             </div>
           </div>
 
-          <StepList steps={stepsWithStatus} className="mt-6 border-t border-zinc-100 pt-6" />
+          <StepList steps={steps} current={step} className="mt-6 border-t border-zinc-100 pt-6" />
         </section>
 
         {children}
@@ -130,106 +155,141 @@ export function MatchDetails({
         <section className="flex flex-col rounded-xl border border-zinc-200 bg-white">
           <div className="flex items-center gap-3 border-b border-zinc-100 p-4">
             <span className="flex size-9 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-white">
-              {lab.lead.replace("Dr. ", "").split(" ").map((w) => w[0]).join("")}
+              {counterpart.initials}
             </span>
             <div className="min-w-0 flex-1 text-sm leading-tight">
-              <p className="font-medium text-zinc-900">{lab.lead}</p>
-              <p className="text-xs text-zinc-500">
-                {lab.name} · {lab.responseTime}
-              </p>
+              <p className="font-medium text-zinc-900">{counterpart.name}</p>
+              <p className="text-xs text-zinc-500">{counterpart.subtitle}</p>
             </div>
-            <span className="flex items-center gap-1.5 text-xs text-emerald-700">
-              <span className="size-1.5 rounded-full bg-emerald-600" />
-              Online
-            </span>
           </div>
 
           <div className="flex flex-col gap-3 p-4">
-            <p className="self-center rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-700">
-              {shortName} expressed interest in your challenge
+            <p
+              className={`self-center rounded-full px-3 py-1 text-xs ${
+                open ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"
+              }`}
+            >
+              {banner}
             </p>
-            {chat.map((m) => (
-              <div key={m.id} className="flex flex-col gap-1">
-                {m.date && (
-                  <p className="my-1 text-center text-xs font-medium uppercase tracking-wide text-zinc-400">
-                    {m.date}
+            {chat.map((m) => {
+              const mine = m.from === viewer;
+              return (
+                <div key={m.id} className="flex flex-col gap-1">
+                  {m.date && (
+                    <p className="my-1 text-center text-xs font-medium uppercase tracking-wide text-zinc-400">
+                      {m.date}
+                    </p>
+                  )}
+                  <p
+                    className={`max-w-[85%] whitespace-pre-line rounded-xl px-3.5 py-2.5 text-sm ${
+                      mine ? "self-end bg-brand text-white" : "self-start bg-zinc-100 text-zinc-800"
+                    }`}
+                  >
+                    {m.body}
                   </p>
-                )}
-                <p
-                  className={`max-w-[85%] whitespace-pre-line rounded-xl px-3.5 py-2.5 text-sm ${
-                    m.from === "company"
-                      ? "self-end bg-brand text-white"
-                      : "self-start bg-zinc-100 text-zinc-800"
-                  }`}
-                >
-                  {m.body}
-                </p>
-                <p className={`text-xs text-zinc-400 ${m.from === "company" ? "self-end" : ""}`}>
-                  {m.time}
-                </p>
-              </div>
-            ))}
+                  <p className={`text-xs text-zinc-400 ${mine ? "self-end" : ""}`}>{m.time}</p>
+                </div>
+              );
+            })}
           </div>
 
-          <form
-            className="mt-auto border-t border-zinc-100 p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(draft);
-            }}
-          >
-            <div className="flex flex-wrap gap-2">
-              {quickReplies.map((reply) => (
+          {open ? (
+            <form
+              className="mt-auto border-t border-zinc-100 p-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(draft);
+              }}
+            >
+              <div className="flex flex-wrap gap-2">
+                {quickReplies[viewer].map((reply) => (
+                  <button
+                    key={reply}
+                    type="button"
+                    onClick={() => setDraft(reply)}
+                    className="rounded-full border border-zinc-200 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
+                  >
+                    {reply}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex items-end gap-2">
+                <label className="flex-1">
+                  <span className="sr-only">Message</span>
+                  <textarea
+                    rows={2}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        send(draft);
+                      }
+                    }}
+                    placeholder={`Write a message to ${counterpart.shortName}...`}
+                    className="w-full resize-none rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                  />
+                </label>
                 <button
-                  key={reply}
-                  type="button"
-                  onClick={() => setDraft(reply)}
-                  className="rounded-full border border-zinc-200 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
+                  type="submit"
+                  aria-label="Send message"
+                  disabled={!draft.trim()}
+                  className="flex size-10 items-center justify-center rounded-lg bg-brand text-white hover:bg-brand/90 disabled:opacity-50"
                 >
-                  {reply}
+                  <Send className="size-4" />
                 </button>
-              ))}
-            </div>
-            <div className="mt-3 flex items-end gap-2">
-              <label className="flex-1">
-                <span className="sr-only">Message</span>
-                <textarea
-                  rows={2}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      send(draft);
-                    }
-                  }}
-                  placeholder={`Write a message to ${shortName}...`}
-                  className="w-full resize-none rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
-                />
-              </label>
-              <button
-                type="submit"
-                aria-label="Send message"
-                disabled={!draft.trim()}
-                className="flex size-10 items-center justify-center rounded-lg bg-brand text-white hover:bg-brand/90 disabled:opacity-50"
-              >
-                <Send className="size-4" />
-              </button>
-            </div>
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
-              <Lock className="size-3.5 shrink-0" />
-              Keep messages to the problem statement. Share data only after an NDA is signed.
+              </div>
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
+                <Lock className="size-3.5 shrink-0" />
+                Keep messages to the problem statement. Share data only after an NDA is signed.
+              </p>
+            </form>
+          ) : (
+            <p className="mt-auto flex items-center gap-2 border-t border-zinc-100 p-4 text-sm text-zinc-500">
+              <Lock className="size-4 shrink-0" />
+              {isCompany ? (
+                <>The conversation opens when {counterpart.shortName} says yes.</>
+              ) : (
+                <>
+                  Say yes on{" "}
+                  <Link href="/challenges" className="font-medium text-brand hover:underline">
+                    New Matches
+                  </Link>{" "}
+                  to start the conversation.
+                </>
+              )}
             </p>
-          </form>
+          )}
         </section>
 
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
-          <h2 className="font-semibold text-zinc-900">Propose an intro call</h2>
-          <p className="mt-0.5 text-sm text-zinc-500">
-            Pick a time. {shortName} gets an invite in this conversation.
-          </p>
+          <h2 className="font-semibold text-zinc-900">{isCompany ? "Propose an intro call" : "Intro call"}</h2>
 
-          {invited ? (
+          {!isCompany ? (
+            invited ? (
+              <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
+                <CalendarDays className="size-5 shrink-0 text-emerald-700" />
+                <span>
+                  {counterpart.shortName} proposed{" "}
+                  <span className="font-semibold text-zinc-900">
+                    {invited.day}, {invited.time}
+                  </span>{" "}
+                  · 30 minutes · Video call. Reply in the chat to confirm or suggest another time.
+                </span>
+              </p>
+            ) : (
+              <p className="mt-1 flex gap-2 text-sm text-zinc-500">
+                <Clock className="mt-0.5 size-4 shrink-0" />
+                No call proposed yet. {counterpart.shortName} will propose a time here, or you can suggest
+                one in the chat.
+              </p>
+            )
+          ) : !open ? (
+            <p className="mt-1 flex gap-2 text-sm text-zinc-500">
+              <Lock className="mt-0.5 size-4 shrink-0" />
+              You can propose a time once {counterpart.shortName} says yes.
+            </p>
+          ) : invited ? (
             <p role="status" className="mt-4 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
               <CheckCircle2 className="size-5 shrink-0 fill-emerald-600 text-white" />
               <span>
@@ -237,11 +297,14 @@ export function MatchDetails({
                 <span className="font-semibold text-zinc-900">
                   {invited.day}, {invited.time}
                 </span>
-                . You&apos;ll see {shortName}&apos;s reply in the chat.
+                . You&apos;ll see {counterpart.shortName}&apos;s reply in the chat.
               </span>
             </p>
           ) : (
             <>
+              <p className="mt-0.5 text-sm text-zinc-500">
+                Pick a time. {counterpart.shortName} gets an invite in this conversation.
+              </p>
               <div ref={slotsRef} role="radiogroup" aria-label="Intro call times" className="mt-4 grid grid-cols-3 gap-2">
                 {slots.map((slot) => {
                   const on = slot.id === slotId;
@@ -282,17 +345,5 @@ export function MatchDetails({
         </section>
       </div>
     </div>
-  );
-}
-
-function NotBuilt({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
-  return (
-    <span
-      title="Not built yet"
-      className="flex cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-400"
-    >
-      {icon}
-      {children}
-    </span>
   );
 }

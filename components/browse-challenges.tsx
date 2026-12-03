@@ -1,214 +1,107 @@
 "use client";
 
-import { useOptimistic, useState, useTransition, type ReactNode } from "react";
-import { ArrowRight, Check, Clock, Lock, Search, Send } from "lucide-react";
+import Link from "next/link";
+import { useState, useTransition, type ReactNode } from "react";
+import { ArrowRight, Check, Clock, Send } from "lucide-react";
 import { expressInterest } from "@/app/actions";
 import type { Challenge, Company, Match } from "@/lib/demo-data";
-import { AreaPicker, Counter, Field, inputClass, MAX_LENGTH } from "@/components/form";
 
 export type Recommendation = { match: Match; challenge: Challenge; company: Company };
 
 type Props = {
-  defaults: {
-    focus: string;
-    areas: string[];
-    capacity: string;
-    engagementTypes: string[];
-  };
-  areaOptions: string[];
-  engagementOptions: string[];
+  labId: string;
+  labAreas: string[];
+  // Challenges matched to the lab that it hasn't answered yet, best match first.
   recommendations: Recommendation[];
-  // Rendered under the Recommended Challenges card (server-rendered content).
+  // Rendered under the list (server-rendered content).
   children?: ReactNode;
 };
 
-export function BrowseChallenges({
-  defaults,
-  areaOptions,
-  engagementOptions,
-  recommendations,
-  children,
-}: Props) {
-  const [focus, setFocus] = useState(defaults.focus);
-  const [areas, setAreas] = useState(defaults.areas);
-  const [capacity, setCapacity] = useState(defaults.capacity);
-  const [engagement, setEngagement] = useState(defaults.engagementTypes);
-  // Engagement types only filter the list when "Find Matching Challenges" is clicked.
-  const [appliedEngagement, setAppliedEngagement] = useState(defaults.engagementTypes);
-  // Saved interest comes from the server; a click shows right away while it saves.
-  const [interested, addInterested] = useOptimistic(
-    recommendations.filter((r) => r.match.status !== "notified").map((r) => r.match.id),
-    (ids: string[], id: string) => [...ids, id],
-  );
+export function BrowseChallenges({ labId, labAreas, recommendations, children }: Props) {
+  // Challenges the lab says yes to leave this list (they become conversations), so keep
+  // them on screen this visit with a link to the conversation.
+  const [sent, setSent] = useState<Recommendation[]>([]);
   const [, startTransition] = useTransition();
+  const [filter, setFilter] = useState<string | null>(null);
 
-  const canSubmit = focus.trim() !== "" && areas.length > 0;
-  const shown = recommendations.filter((r) =>
-    appliedEngagement.includes(r.challenge.engagementType),
-  );
-
-  const toggleEngagement = (type: string) =>
-    setEngagement(
-      engagement.includes(type) ? engagement.filter((t) => t !== type) : [...engagement, type],
-    );
+  const all = [...recommendations, ...sent.filter((s) => !recommendations.some((r) => r.match.id === s.match.id))]
+    .sort((a, b) => b.match.score - a.match.score);
+  const types = [...new Set(all.map((r) => r.challenge.engagementType))].sort();
+  const shown = filter ? all.filter((r) => r.challenge.engagementType === filter) : all;
+  const unanswered = recommendations.filter((r) => !sent.some((s) => s.match.id === r.match.id)).length;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <form
-        className="rounded-xl border border-zinc-200 bg-white p-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSubmit) setAppliedEngagement(engagement);
-        }}
-      >
-        <h2 className="text-lg font-semibold text-zinc-900">Your Expertise</h2>
+    <div className="flex flex-col gap-6">
+      <section className="rounded-xl border border-zinc-200 bg-white p-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-semibold text-zinc-900">Waiting for your answer</h2>
+          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">
+            {unanswered} {unanswered === 1 ? "challenge" : "challenges"}
+          </span>
+        </div>
         <p className="mt-1 text-sm text-zinc-500">
-          Describe what your lab works on and how you like to collaborate. Companies see this
-          summary when you express interest.
+          We matched these companies&apos; challenges to your lab&apos;s research areas (
+          {labAreas.join(", ")}).{" "}
+          <Link href={`/labs/${labId}`} className="font-medium text-brand hover:underline">
+            Edit your lab profile
+          </Link>{" "}
+          to change what you&apos;re matched to. Saying yes opens a conversation with the company.
         </p>
 
-        <div className="mt-6 flex flex-col gap-5">
-          <Field label="Research Focus" htmlFor="focus" required>
-            <textarea
-              id="focus"
-              rows={3}
-              value={focus}
-              onChange={(e) => setFocus(e.target.value)}
-              maxLength={MAX_LENGTH}
-              required
-              className={inputClass}
-            />
-            <Counter value={focus} />
-          </Field>
-
-          <Field label="Research Areas" required>
-            <AreaPicker areas={areas} options={areaOptions} onChange={setAreas} />
-            <p className="mt-1.5 text-xs text-zinc-500">
-              Add the areas your lab publishes in to get better matches.
-            </p>
-          </Field>
-
-          <Field label="Lab Capacity" htmlFor="capacity">
-            <input
-              id="capacity"
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              maxLength={MAX_LENGTH}
-              className={inputClass}
-            />
-            <p className="mt-1.5 text-xs text-zinc-500">Who could work on a project, and when.</p>
-          </Field>
-
-          <div>
-            <p className="mb-2 text-sm font-medium text-zinc-900">Engagement Types</p>
-            <div className="flex flex-wrap gap-2">
-              {engagementOptions.map((type) => {
-                const on = engagement.includes(type);
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleEngagement(type)}
-                    className={`rounded-full border px-3 py-1 text-sm ${
-                      on
-                        ? "border-brand bg-brand-50 text-brand"
-                        : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
-                    }`}
-                  >
-                    {type}
-                  </button>
-                );
-              })}
-            </div>
+        {types.length > 1 && (
+          <div role="group" aria-label="Engagement type" className="mt-4 flex flex-wrap gap-2">
+            {[null, ...types].map((type) => (
+              <button
+                key={type ?? "all"}
+                type="button"
+                aria-pressed={filter === type}
+                onClick={() => setFilter(type)}
+                className={`rounded-full border px-3 py-1 text-sm ${
+                  filter === type ? "border-brand bg-brand-50 text-brand" : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                }`}
+              >
+                {type ?? "All"}
+              </button>
+            ))}
           </div>
+        )}
 
-          <div>
-            <p className="mb-2 text-sm font-medium text-zinc-900">Publication &amp; IP</p>
-            <div className="flex gap-3 rounded-lg bg-blue-50 p-4">
-              <Lock className="mt-0.5 size-4 shrink-0 text-zinc-600" />
-              <div className="text-sm">
-                <p className="font-medium text-zinc-900">
-                  Publication rights are agreed before any data access.
-                </p>
-                <p className="mt-1 text-zinc-600">
-                  Companies see your expertise summary first. Publication timelines and IP terms
-                  are set during scoping, before you receive any data.
-                </p>
-              </div>
-            </div>
+        {shown.length === 0 ? (
+          <div className="mt-5 rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
+            No new challenges right now. We&apos;ll match you when a company&apos;s challenge fits your
+            lab.
           </div>
-
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Search className="size-4" />
-            Find Matching Challenges
-            <ArrowRight className="size-4" />
-          </button>
-        </div>
-      </form>
-
-      <div className="flex min-w-0 flex-col gap-6">
-        <section className="rounded-xl border border-zinc-200 bg-white p-6">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-zinc-900">Recommended Challenges</h2>
-            <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">
-              {shown.length} {shown.length === 1 ? "challenge" : "challenges"}
-            </span>
-            {/* There's no full challenge list yet, so this isn't a link. */}
-            <span
-              title="Not built yet"
-              className="ml-auto inline-flex cursor-not-allowed items-center gap-1 text-sm font-medium text-brand/60"
-            >
-              View all challenges
-              <ArrowRight className="size-4" />
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-zinc-500">
-            Industry problems that fit your lab&apos;s expertise and capacity.
-          </p>
-
-          {shown.length === 0 ? (
-            <div className="mt-5 rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
-              No challenges match these engagement types. Select more types and search again.
-            </div>
-          ) : (
-            <ul className="mt-5 flex flex-col gap-3">
-              {shown.map((r) => (
-                <ChallengeCard
-                  key={r.match.id}
-                  recommendation={r}
-                  selectedAreas={areas}
-                  interested={interested.includes(r.match.id)}
-                  onInterest={() =>
-                    startTransition(async () => {
-                      addInterested(r.match.id);
-                      await expressInterest(r.match.id);
-                    })
-                  }
-                />
-              ))}
-            </ul>
-          )}
-        </section>
-        {children}
-      </div>
+        ) : (
+          <ul className="mt-5 flex flex-col gap-3">
+            {shown.map((r) => (
+              <ChallengeCard
+                key={r.match.id}
+                recommendation={r}
+                labAreas={labAreas}
+                sent={sent.some((s) => s.match.id === r.match.id)}
+                onInterest={() => {
+                  setSent((list) => [...list, r]);
+                  startTransition(() => expressInterest(r.match.id));
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+      {children}
     </div>
   );
 }
 
 function ChallengeCard({
   recommendation: { match, challenge, company },
-  selectedAreas,
-  interested,
+  labAreas,
+  sent,
   onInterest,
 }: {
   recommendation: Recommendation;
-  selectedAreas: string[];
-  interested: boolean;
+  labAreas: string[];
+  sent: boolean;
   onInterest: () => void;
 }) {
   return (
@@ -233,11 +126,7 @@ function ChallengeCard({
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
           {challenge.details.map((detail, i) => (
             <li key={detail} className="flex items-center gap-1">
-              {i === 0 ? (
-                <Clock className="size-3.5" />
-              ) : (
-                <span className="size-1 rounded-full bg-zinc-400" />
-              )}
+              {i === 0 ? <Clock className="size-3.5" /> : <span className="size-1 rounded-full bg-zinc-400" />}
               {detail}
             </li>
           ))}
@@ -247,9 +136,7 @@ function ChallengeCard({
             <span
               key={tag}
               className={`rounded-full border px-2.5 py-0.5 text-xs text-brand ${
-                selectedAreas.includes(tag)
-                  ? "border-brand bg-brand-50"
-                  : "border-transparent bg-brand-50"
+                labAreas.includes(tag) ? "border-brand bg-brand-50" : "border-transparent bg-brand-50"
               }`}
             >
               {tag}
@@ -258,19 +145,28 @@ function ChallengeCard({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-3 border-zinc-200 sm:w-44 sm:border-l sm:pl-4">
+      <div className="flex shrink-0 flex-col gap-3 border-zinc-200 sm:w-48 sm:border-l sm:pl-4">
         <div>
           <p className="text-xs font-medium text-zinc-900">Why matched</p>
           <p className="mt-1 text-xs text-zinc-600">{match.whyMatched}</p>
         </div>
-        {interested ? (
-          <span
-            role="status"
-            className="flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700"
-          >
-            <Check className="size-3.5" />
-            Interest sent
-          </span>
+        {sent ? (
+          <div className="flex flex-col gap-2">
+            <span
+              role="status"
+              className="flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700"
+            >
+              <Check className="size-3.5" />
+              Interest sent
+            </span>
+            <Link
+              href={`/matches/${match.id}`}
+              className="flex items-center justify-center gap-1 text-xs font-medium text-brand hover:underline"
+            >
+              Open conversation
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
         ) : (
           <button
             type="button"

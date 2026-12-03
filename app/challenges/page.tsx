@@ -3,16 +3,13 @@ import { AssuranceCard } from "@/components/assurance-card";
 import { BrowseChallenges } from "@/components/browse-challenges";
 import { CollaborationSteps } from "@/components/collaboration-steps";
 import { PageHeader } from "@/components/page-header";
-import { DEMO_LAB_ID, getLab, getRecommendations } from "@/lib/data";
-import { engagementTypes, researchAreas, researcherSteps } from "@/lib/demo-data";
+import { getLab, getRecommendations } from "@/lib/data";
+import { getLabId } from "@/lib/role";
 
-export default function BrowseChallengesPage() {
+export default function NewMatchesPage() {
   return (
     <>
-      <PageHeader
-        title="Browse Research Challenges"
-        subtitle="Find industry problems that match your lab's expertise."
-      />
+      <PageHeader title="New Matches" subtitle="Company challenges we matched to your lab." />
       <main className="p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading challenges...</p>}>
           <Recommendations />
@@ -22,36 +19,26 @@ export default function BrowseChallengesPage() {
   );
 }
 
-// Reads Dr. Morgan's lab profile and the challenges it matched from the database.
+// Reads the signed-in lab and the challenges matched to it that it hasn't answered.
 async function Recommendations() {
-  const [lab, recommendations] = await Promise.all([
-    getLab(DEMO_LAB_ID),
-    getRecommendations(DEMO_LAB_ID),
-  ]);
+  const labId = await getLabId();
+  const [lab, recommendations] = await Promise.all([getLab(labId), getRecommendations(labId)]);
 
   return (
     <BrowseChallenges
-      defaults={{
-        focus: lab.focus,
-        areas: lab.areas,
-        capacity: lab.capacity,
-        engagementTypes: lab.engagementTypes,
-      }}
-      areaOptions={researchAreas}
-      engagementOptions={engagementTypes}
-      recommendations={recommendations}
+      labId={lab.id}
+      labAreas={lab.areas}
+      recommendations={recommendations.filter((r) => r.match.status === "notified")}
     >
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <CollaborationSteps
-          title="From Interest to Funded Research"
-          subtitle="How a challenge becomes a sponsored project for your lab."
-          steps={researcherSteps}
+          title="From Match to Project"
+          subtitle="Every match moves through the same steps, for you and the company."
         />
         <AssuranceCard
           eyebrow="Your Research Stays Yours"
           title="Agree on publication and IP terms before any data access."
-          body="Companies commit to publication timelines up front, so industry work can still lead to papers and theses."
-          linkText="Learn about publication and IP terms"
+          body="Companies see your lab profile first. Publication timelines and IP terms are set during scoping, before you receive any data."
         />
       </div>
     </BrowseChallenges>

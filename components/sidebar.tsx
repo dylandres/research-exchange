@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { FlaskConical, GraduationCap } from "lucide-react";
-import { getMatchCount } from "@/lib/data";
-import { getRole } from "@/lib/role";
+import { getBadgeCount } from "@/lib/data";
+import { getIdentity, getLabId, getRole } from "@/lib/role";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { SidebarNav } from "@/components/sidebar-nav";
 
 const promo = {
@@ -25,7 +26,8 @@ async function RoleSidebarContent() {
 
   return (
     <>
-      <SidebarNav role={role} matchCount={await getMatchCount(role)} />
+      <SidebarNav role={role} badge={await getBadgeCount(role)} labId={await getLabId()} />
+      <AutoRefresh identity={await getIdentity()} />
 
       <div className="mt-auto rounded-xl bg-brand-50 p-4">
         <PromoIcon className="mb-2 size-5 text-brand" />

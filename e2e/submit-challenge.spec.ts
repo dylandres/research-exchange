@@ -1,4 +1,4 @@
-import { expect, matchesBadge, test } from "./fixtures";
+import { asRole, expect, navBadge, test } from "./fixtures";
 
 test.describe("Submit a Research Challenge", () => {
   test.beforeEach(async ({ page }) => {
@@ -66,8 +66,11 @@ test.describe("Submit a Research Challenge", () => {
       { lab_id: "nyu-med-imaging", score: 80, status: "notified" },
     ]);
 
-    // The sidebar count includes the new matches.
-    await expect(matchesBadge(page)).toHaveText("5");
+    // Behavior change (Dec 3): badges count what needs the user. The new challenge is now
+    // waiting for Dr. Morgan's answer, so the lab's New Matches count goes from 2 to 3.
+    await asRole(page, "researcher");
+    await page.goto("/challenges");
+    await expect(navBadge(page, "New Matches")).toHaveText("3");
   });
 
   test("says the team will match by hand when no lab fits", async ({ page, db }) => {

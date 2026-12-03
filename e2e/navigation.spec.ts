@@ -1,4 +1,4 @@
-import { asRole, expect, matchesBadge, test } from "./fixtures";
+import { asRole, expect, navBadge, test } from "./fixtures";
 
 test.describe("home redirect", () => {
   test("sends a new visitor to the company's Submit screen", async ({ page }) => {
@@ -7,11 +7,11 @@ test.describe("home redirect", () => {
     await expect(page.getByRole("heading", { name: "Submit a Research Challenge" })).toBeVisible();
   });
 
-  test("sends a researcher to Browse Challenges", async ({ page }) => {
+  test("sends a researcher to New Matches", async ({ page }) => {
     await asRole(page, "researcher");
     await page.goto("/");
     await expect(page).toHaveURL(/\/challenges$/);
-    await expect(page.getByRole("heading", { name: "Browse Research Challenges" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New Matches", level: 1 })).toBeVisible();
   });
 });
 
@@ -35,30 +35,68 @@ test.describe("demo role switcher", () => {
   });
 });
 
+// Behavior change (Dec 3): the sidebar only lists built screens, and each badge counts what
+// needs the user, not every match.
 test.describe("sidebar", () => {
-  test("company sees its own links and the seed match count", async ({ page }) => {
+  test("company sees New Challenge and My Challenges, with labs waiting on a reply", async ({ page }) => {
     await page.goto("/challenges/new");
     const nav = page.getByRole("navigation");
-    await expect(nav.getByRole("link", { name: "Submit a Research Challenge" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Browse Challenges" })).toHaveCount(0);
-    await expect(matchesBadge(page)).toHaveText("3");
+    await expect(nav.getByRole("link")).toHaveText(["New Challenge", /^My Challenges/]);
+    await expect(nav.getByRole("link", { name: "New Challenge" })).toHaveAttribute("aria-current", "page");
+    // Seed: one lab (Dr. Morgan) said yes and is waiting.
+    await expect(navBadge(page, "My Challenges")).toHaveText("1");
   });
 
-  test("researcher sees Browse Challenges and its match count", async ({ page }) => {
+  test("researcher sees New Matches, Conversations and Lab Profile, with unanswered challenges", async ({ page }) => {
     await asRole(page, "researcher");
     await page.goto("/challenges");
     const nav = page.getByRole("navigation");
-    await expect(nav.getByRole("link", { name: "Browse Challenges" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Submit a Research Challenge" })).toHaveCount(0);
-    await expect(matchesBadge(page)).toHaveText("3");
+    await expect(nav.getByRole("link")).toHaveText([/^New Matches/, "Conversations", "Lab Profile"]);
+    // Seed: two challenges the lab hasn't answered.
+    await expect(navBadge(page, "New Matches")).toHaveText("2");
   });
 
-  test("unbuilt sections are shown but not linked", async ({ page }) => {
+  test("the company badge drops once the company sends an invite", async ({ page, db }) => {
+    await db.sql(`UPDATE matches SET status = 'intro_scheduled' WHERE id = 'm1'`);
     await page.goto("/challenges/new");
-    const nav = page.getByRole("navigation");
-    for (const label of ["Dashboard", "Messages", "Projects", "Company Profile", "Settings"]) {
-      await expect(nav.locator('[title="Not built yet"]', { hasText: label })).toBeVisible();
-      await expect(nav.getByRole("link", { name: label })).toHaveCount(0);
+    await expect(navBadge(page, "My Challenges")).toHaveCount(0);
+  });
+
+  test("nothing unbuilt is shown", async ({ page }) => {
+    for (const role of ["company", "researcher"] as const) {
+      await asRole(page, role);
+      await page.goto("/");
+      await expect(page.getByRole("navigation").getByRole("link").first()).toBeVisible();
+      await expect(page.locator('[title="Not built yet"]')).toHaveCount(0);
+      for (const label of ["Dashboard", "Messages", "Projects", "Settings", "Company Profile"]) {
+        await expect(page.getByRole("navigation").getByText(label, { exact: true })).toHaveCount(0);
+      }
+      await expect(page.getByPlaceholder(/Search/)).toHaveCount(0);
     }
   });
+});
+
+test.describe("Header at projector size (1280×720)", () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  const pages = [
+    ["company", "/challenges/new"],
+    ["company", "/matches"],
+    ["company", "/matches/m1"],
+    ["company", "/labs/ct-applied-ai"],
+    ["researcher", "/challenges"],
+    ["researcher", "/matches"],
+    ["researcher", "/matches/m1"],
+    ["researcher", "/labs/ct-applied-ai"],
+  ] as const;
+  for (const [role, path] of pages) {
+    test(`stays one row for the ${role} on ${path}`, async ({ page }) => {
+      await asRole(page, role);
+      await page.goto(path);
+      const header = page.locator("header").filter({ visible: true }).first();
+      await expect(header.getByRole("heading", { level: 1 })).toBeVisible();
+      const box = await header.boundingBox();
+      expect(box!.height).toBeLessThan(100);
+    });
+  }
 });

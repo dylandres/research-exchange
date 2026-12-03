@@ -5,12 +5,6 @@
 
 export type Role = "company" | "researcher";
 
-export type User = {
-  name: string;
-  initials: string;
-  subtitle: string;
-};
-
 export type Company = {
   id: string;
   name: string;
@@ -69,19 +63,6 @@ export type Message = {
   sentAt: string;
 };
 
-export const users: Record<Role, User> = {
-  company: {
-    name: "Dylan Andres",
-    initials: "DA",
-    subtitle: "Product Team",
-  },
-  researcher: {
-    name: "Dr. Alex Morgan",
-    initials: "AM",
-    subtitle: "Applied AI Lab",
-  },
-};
-
 export const researchAreas = [
   "Machine Learning",
   "Computer Vision",
@@ -104,21 +85,6 @@ export const engagementTypes = [
   "Pilot Project",
   "Consulting",
   "Student Placement",
-];
-
-export const collaborationSteps = [
-  { title: "Intro Call", description: "Meet the researchers and discuss your problem." },
-  { title: "Scope Alignment", description: "Refine the research question, feasibility and approach." },
-  { title: "Pilot Design", description: "Define milestones, timeline and data requirements." },
-  { title: "Funded Project", description: "Launch the collaboration and start research." },
-];
-
-// The same path, seen from the researcher's side.
-export const researcherSteps = [
-  { title: "Express Interest", description: "Tell the company your lab can help." },
-  { title: "Intro Call", description: "Meet the team and ask about goals and data." },
-  { title: "Proposal & Scope", description: "Agree on approach, milestones, budget and publication terms." },
-  { title: "Funded Project", description: "Sign the agreement and start the research." },
 ];
 
 export const companies: Company[] = [
@@ -154,8 +120,8 @@ export const labs: Lab[] = [
     name: "Applied AI Lab",
     lead: "Dr. Alex Morgan",
     leadTitle: "Professor, Computer Science",
-    institution: "University",
-    areas: ["Machine Learning", "Medical Imaging", "Model Interpretability"],
+    institution: "Cornell Tech",
+    areas: ["Machine Learning", "Medical Imaging", "Model Interpretability", "Robustness"],
     focus:
       "Interpretable and robust machine learning for medical imaging, with a focus on reducing false positives in clinical screening.",
     capacity: "1 PhD student and 20% PI time, starting January 2027",
@@ -165,7 +131,7 @@ export const labs: Lab[] = [
       "Saliency maps radiologists can audit, tested with a hospital radiology group (2024)",
     ],
     dataHandling:
-      "Has worked inside partner cloud environments under HIPAA agreements. Fits your requirement that data stays in your cloud.",
+      "Has worked inside partner cloud environments under HIPAA agreements, so data can stay in the company's cloud.",
     responseTime: "Usually replies within a day",
   },
   {
@@ -254,7 +220,7 @@ export const matches: Match[] = [
     status: "interested",
     whyMatched:
       "Matches your work on interpretable ML for medical imaging. The team wants a visual explanation for each alert.",
-    sharedAreas: ["Machine Learning", "Medical Imaging", "Healthcare AI"],
+    sharedAreas: ["Medical Imaging", "Model Interpretability"],
   },
   {
     id: "m2",
@@ -263,7 +229,7 @@ export const matches: Match[] = [
     score: 88,
     status: "notified",
     whyMatched: "Radiology AI and multi-site clinical validation fit this pilot.",
-    sharedAreas: ["Computer Vision", "Medical Imaging"],
+    sharedAreas: ["Computer Vision"],
   },
   {
     id: "m3",
@@ -272,7 +238,7 @@ export const matches: Match[] = [
     score: 82,
     status: "notified",
     whyMatched: "Robustness research applies to reducing false alarms on new scanners.",
-    sharedAreas: ["Deep Learning", "Healthcare AI"],
+    sharedAreas: ["Healthcare AI"],
   },
   {
     id: "m4",
@@ -282,7 +248,7 @@ export const matches: Match[] = [
     status: "notified",
     whyMatched:
       "Your healthcare ML experience fits. Their evaluation needs clinician-weighted accuracy, which your lab has worked on.",
-    sharedAreas: ["Machine Learning", "Healthcare AI"],
+    sharedAreas: ["Machine Learning"],
   },
   {
     id: "m5",
@@ -292,7 +258,7 @@ export const matches: Match[] = [
     status: "notified",
     whyMatched:
       "Robustness to camera and lighting shifts mirrors your work on scanner differences across hospitals.",
-    sharedAreas: ["Computer Vision", "Robustness"],
+    sharedAreas: ["Robustness"],
   },
 ];
 
@@ -306,8 +272,3 @@ export const messages: Message[] = [
   },
 ];
 
-export const introCallSlots = [
-  "2026-11-24T14:00:00-05:00",
-  "2026-11-25T10:30:00-05:00",
-  "2026-11-30T16:00:00-05:00",
-];

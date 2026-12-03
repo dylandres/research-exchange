@@ -70,3 +70,19 @@ describe("matchLabs", () => {
     expect(m.whyMatched).toBe("Shares your work in Machine Learning and Medical Imaging.");
   });
 });
+
+describe("seed data", () => {
+  it("lists only areas the lab and the challenge really share", async () => {
+    const { challenges, labs, matches } = await import("@/lib/demo-data");
+    for (const m of matches) {
+      const lab = labs.find((l) => l.id === m.labId)!;
+      const challenge = challenges.find((c) => c.id === m.challengeId)!;
+      const challengeAreas = new Set([...challenge.researchAreas, ...challenge.tags]);
+      expect(m.sharedAreas.length, m.id).toBeGreaterThan(0);
+      for (const area of m.sharedAreas) {
+        expect(lab.areas, `${m.id}: ${area}`).toContain(area);
+        expect([...challengeAreas], `${m.id}: ${area}`).toContain(area);
+      }
+    }
+  });
+});

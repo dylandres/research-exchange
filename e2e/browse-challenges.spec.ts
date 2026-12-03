@@ -1,62 +1,78 @@
-import { asRole, expect, test } from "./fixtures";
+import { asRole, expect, navBadge, test } from "./fixtures";
 
 const card = (page: import("@playwright/test").Page, title: string | RegExp) =>
   page.getByRole("listitem").filter({ has: page.getByText(title) }).filter({ hasText: "% match" });
 
-test.describe("Browse Research Challenges", () => {
+// Behavior change (Dec 3): Browse became New Matches. It lists only challenges the lab hasn't
+// answered; the expertise form moved to Lab Profile (where it's saved), and the engagement
+// filter applies instantly.
+test.describe("New Matches (researcher)", () => {
   test.beforeEach(async ({ page }) => {
     await asRole(page, "researcher");
     await page.goto("/challenges");
   });
 
-  test("shows the lab's profile and its matched challenges, best match first", async ({ page }) => {
-    await expect(page.locator("#focus")).toHaveValue(/Interpretable and robust machine learning/);
-    await expect(page.locator("#capacity")).toHaveValue("1 PhD student and 20% PI time, starting January 2027");
-    await expect(page.getByRole("button", { name: "Sponsored Research" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "Consulting" })).toHaveAttribute("aria-pressed", "false");
-
-    await expect(page.getByText("3 challenges")).toBeVisible();
-    const scores = page.getByText(/^\d+% match$/);
-    await expect(scores).toHaveText(["95% match", "81% match", "78% match"]);
-    await expect(card(page, /reduce false positives/)).toContainText("Meridian Health");
-    await expect(card(page, /reduce false positives/)).toContainText("Why matched");
+  test("lists only unanswered challenges, best match first", async ({ page }) => {
+    await expect(page.getByRole("heading", { name: "New Matches", level: 1 })).toBeVisible();
+    await expect(page.getByText("2 challenges")).toBeVisible();
+    await expect(page.getByText(/^\d+% match$/)).toHaveText(["81% match", "78% match"]);
+    await expect(card(page, /discharge notes/)).toContainText("Harbor Health Network");
+    await expect(card(page, /discharge notes/)).toContainText("Why matched");
+    // Dr. Morgan already said yes to Meridian's challenge, so it's a conversation now.
+    await expect(page.getByText(/reduce false positives/)).toHaveCount(0);
+    await expect(page.locator("#focus")).toHaveCount(0);
   });
 
-  test("shows interest the lab already sent", async ({ page }) => {
-    await expect(card(page, /reduce false positives/).getByText("Interest sent")).toBeVisible();
-    await expect(card(page, /discharge notes/).getByRole("button", { name: "Express Interest" })).toBeVisible();
+  test("explains what drives the matches and links to the lab profile", async ({ page }) => {
+    await expect(page.getByText(/Machine Learning, Medical Imaging, Model Interpretability, Robustness/)).toBeVisible();
+    await page.getByRole("link", { name: "Edit your lab profile" }).click();
+    await expect(page).toHaveURL(/\/labs\/ct-applied-ai$/);
   });
 
-  test("saves Express Interest", async ({ page, db }) => {
+  test("saying yes opens a conversation and leaves the list", async ({ page, db }) => {
     await card(page, /discharge notes/).getByRole("button", { name: "Express Interest" }).click();
     await expect(card(page, /discharge notes/).getByText("Interest sent")).toBeVisible();
+    await expect(page.getByText("1 challenge", { exact: true })).toBeVisible();
 
     await expect
       .poll(async () => (await db.sql<{ status: string }>(`SELECT status FROM matches WHERE id = 'm4'`))[0].status)
       .toBe("interested");
+    await expect(navBadge(page, "New Matches")).toHaveText("1");
 
-    await page.reload();
-    await expect(card(page, /discharge notes/).getByText("Interest sent")).toBeVisible();
+    await card(page, /discharge notes/).getByRole("link", { name: "Open conversation" }).click();
+    await expect(page).toHaveURL(/\/matches\/m4$/);
+    await expect(page.getByRole("heading", { name: /discharge notes/ }).filter({ visible: true })).toBeVisible();
+
+    await page.goto("/challenges");
+    await expect(page.getByText(/discharge notes/)).toHaveCount(0);
   });
 
-  test("filters by engagement type when searching", async ({ page }) => {
-    await page.getByRole("button", { name: "Pilot Project" }).click();
-    // The list only changes after Find Matching Challenges.
-    await expect(page.getByText("3 challenges")).toBeVisible();
+  test("filters by engagement type right away", async ({ page }) => {
+    const group = page.getByRole("group", { name: "Engagement type" });
+    await expect(group.getByRole("button")).toHaveText(["All", "Pilot Project", "Sponsored Research"]);
 
-    await page.getByRole("button", { name: /Find Matching Challenges/ }).click();
-    await expect(page.getByText("1 challenge", { exact: true })).toBeVisible();
+    await group.getByRole("button", { name: "Pilot Project" }).click();
+    await expect(card(page, /discharge notes/)).toBeVisible();
+    await expect(card(page, /defect detection/)).toHaveCount(0);
+
+    await group.getByRole("button", { name: "Sponsored Research" }).click();
     await expect(card(page, /defect detection/)).toBeVisible();
+    await expect(card(page, /discharge notes/)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Sponsored Research" }).click();
-    await page.getByRole("button", { name: /Find Matching Challenges/ }).click();
-    await expect(page.getByText("No challenges match these engagement types.")).toBeVisible();
+    await group.getByRole("button", { name: "All" }).click();
+    await expect(page.getByText(/^\d+% match$/)).toHaveCount(2);
   });
 
   test("outlines tags that match the lab's research areas", async ({ page }) => {
-    const tag = card(page, /reduce false positives/).getByText("Medical Imaging", { exact: true });
-    await expect(tag).toHaveClass(/border-brand/);
-    await page.getByRole("button", { name: "Remove Medical Imaging" }).click();
-    await expect(tag).not.toHaveClass(/border-brand/);
+    await expect(card(page, /defect detection/).getByText("Robustness", { exact: true })).toHaveClass(/border-brand/);
+    await expect(card(page, /defect detection/).getByText("Computer Vision", { exact: true })).not.toHaveClass(
+      /border-brand/,
+    );
+  });
+
+  test("says so when there's nothing new", async ({ page, db }) => {
+    await db.sql(`UPDATE matches SET status = 'interested' WHERE lab_id = 'ct-applied-ai'`);
+    await page.reload();
+    await expect(page.getByText("No new challenges right now.")).toBeVisible();
   });
 });
