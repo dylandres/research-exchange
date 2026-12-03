@@ -19,7 +19,7 @@ Status:
 1. Done: app shell, sidebar, role switcher, seed data.
 2. Done: Submit a Research Challenge (company), `/challenges/new`.
 3. Done: Browse Research Challenges (researcher), `/challenges`.
-4. To do: Match Details (chat, why matched, intro-call slots), `/matches`.
+4. Done: Match Details (company view: chat, why matched, intro-call slots), `/matches`. The researcher view of a match isn't built.
 
 Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
 
@@ -29,7 +29,7 @@ Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
 - `lib/role.ts` and `app/actions.ts`: the demo role lives in the `rx-role` cookie, which only the `setRole` server action sets.
 - `next.config.ts`: redirects `/` to the role's home screen based on the cookie.
 - `components/`: `sidebar`, `sidebar-nav`, `page-header`, `role-switcher`, and `coming-soon` (a placeholder for unbuilt screens).
-- Screens are a server page that picks the demo data plus a client component for the interactive part (`submit-challenge`, `browse-challenges`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
+- Screens are a server page that picks the demo data plus a client component for the interactive part (`submit-challenge`, `browse-challenges`, `match-details`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
 - Styling: Tailwind v4. Brand colors are defined in `app/globals.css` (`brand`, `brand-50`) and icons come from `lucide-react`.
 
 ## Gotchas
