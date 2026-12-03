@@ -19,6 +19,14 @@ test.describe("Conversations (researcher)", () => {
     await expect(rows.first()).toContainText("Hi Dylan, I saw your challenge");
   });
 
+  test("labels each row as a challenge and a conversation", async ({ page }) => {
+    await page.goto("/matches");
+    await expect(page.getByText("Challenges you said yes to · 1")).toBeVisible();
+    const row = page.getByRole("main").getByRole("link").first();
+    await expect(row).toContainText("Challenge from Meridian Health");
+    await expect(row).toContainText("Conversation with Dylan Andres");
+  });
+
   test("shows the company's challenge and the chat from the lab's side", async ({ page }) => {
     await page.goto("/matches/m1");
     await expect(page.getByRole("heading", { name: "Conversation", level: 1 })).toBeVisible();

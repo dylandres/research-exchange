@@ -2,12 +2,28 @@ import { expect, test } from "./fixtures";
 
 // Behavior change (Dec 3): the company's Matches page is now called My Challenges.
 test.describe("My Challenges (company)", () => {
+  test("labels each challenge and its matched labs", async ({ page }) => {
+    await page.goto("/matches");
+    const group = page
+      .locator("main section")
+      .filter({ visible: true })
+      .filter({
+        has: page.getByRole("heading", {
+          name: "How can we reduce false positives in medical imaging models?",
+        }),
+      });
+    await expect(group.getByText("Your challenge", { exact: true })).toBeVisible();
+    await expect(group.getByText("Matched labs · 3")).toBeVisible();
+  });
+
   test("lists every seed match under its challenge with its status", async ({ page }) => {
     await page.goto("/matches");
     await expect(page.getByRole("heading", { name: "My Challenges", level: 1 })).toBeVisible();
-    const group = page
-      .locator("main section")
-      .filter({ has: page.getByRole("heading", { name: "How can we reduce false positives in medical imaging models?" }) });
+    const group = page.locator("main section").filter({
+      has: page.getByRole("heading", {
+        name: "How can we reduce false positives in medical imaging models?",
+      }),
+    });
     const rows = group.getByRole("link");
     await expect(rows).toHaveCount(3);
     // The lab that said yes comes first, then by score.

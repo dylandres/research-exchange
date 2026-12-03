@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRight, FlaskConical } from "lucide-react";
+import { ChevronRight, FileText, FlaskConical, MessageSquare } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getCompanyMatches, getLabConversations, type MatchSummary } from "@/lib/data";
 import type { MatchStatus } from "@/lib/demo-data";
@@ -58,15 +58,24 @@ async function MatchList() {
     <div className="flex max-w-4xl flex-col gap-6">
       {[...groups].map(([title, group]) => (
         <section key={title} className="rounded-xl border border-zinc-200 bg-white">
-          <h2 className="border-b border-zinc-100 px-6 py-4 font-semibold text-zinc-900">{title}</h2>
+          {/* Labeled so it reads as the company's challenge, with its matched labs below. */}
+          <div className="flex items-start gap-4 border-b border-zinc-100 px-6 py-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900">
+              <FileText className="size-5 text-white" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">Your challenge</p>
+              <h2 className="font-semibold text-zinc-900">{title}</h2>
+            </div>
+          </div>
+          <p className="bg-zinc-50 px-6 py-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+            Matched labs · {group.length}
+          </p>
           <ul className="divide-y divide-zinc-100">
             {group.map((match) => {
               return (
                 <li key={match.id}>
-                  <Link
-                    href={`/matches/${match.id}`}
-                    className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50"
-                  >
+                  <Link href={`/matches/${match.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50">
                       <FlaskConical className="size-5 text-brand" />
                     </span>
@@ -112,31 +121,43 @@ async function ConversationList() {
   }
 
   return (
-    <ul className="flex max-w-4xl flex-col divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
-      {conversations.map((c) => (
-        <li key={c.id}>
-          <Link href={`/matches/${c.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50">
-            <span
-              className={`flex size-10 shrink-0 items-center justify-center rounded-lg font-semibold text-white ${c.companyColor}`}
-            >
-              {c.companyInitial}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-medium text-zinc-900">{c.challengeTitle}</p>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[c.status]}`}>
-                  {statusLabels.researcher[c.status]}
-                </span>
+    <section className="max-w-4xl rounded-xl border border-zinc-200 bg-white">
+      <p className="rounded-t-xl border-b border-zinc-100 bg-zinc-50 px-6 py-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
+        Challenges you said yes to · {conversations.length}
+      </p>
+      <ul className="divide-y divide-zinc-100">
+        {conversations.map((c) => (
+          <li key={c.id}>
+            <Link href={`/matches/${c.id}`} className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50">
+              <span
+                className={`flex size-10 shrink-0 items-center justify-center rounded-lg font-semibold text-white ${c.companyColor}`}
+              >
+                {c.companyInitial}
+              </span>
+              <div className="min-w-0 flex-1">
+                {/* Labeled so the title reads as the company's challenge this conversation is about. */}
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand">
+                  Challenge from {c.companyName}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium text-zinc-900">{c.challengeTitle}</p>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[c.status]}`}>
+                    {statusLabels.researcher[c.status]}
+                  </span>
+                </div>
+                <p className="text-sm text-zinc-500">Conversation with {c.contact}</p>
+                {c.lastMessage ? (
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-zinc-600">
+                    <MessageSquare className="size-3.5 shrink-0 text-zinc-400" />
+                    <span className="truncate">{c.lastMessage}</span>
+                  </p>
+                ) : null}
               </div>
-              <p className="text-sm text-zinc-500">
-                {c.companyName} · {c.contact}
-              </p>
-              {c.lastMessage ? <p className="mt-1 truncate text-sm text-zinc-600">{c.lastMessage}</p> : null}
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-zinc-400" />
-          </Link>
-        </li>
-      ))}
-    </ul>
+              <ChevronRight className="size-4 shrink-0 text-zinc-400" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
