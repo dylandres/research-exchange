@@ -15,6 +15,7 @@ import {
   getCompany,
   getLatestInvite,
   getNdaState,
+  getProject,
   getScope,
   getMessages,
 } from "@/lib/data";
@@ -24,7 +25,8 @@ import { ndaSigned } from "@/lib/nda";
 import { CALL_MINUTES } from "@/lib/pipeline";
 import { NdaCard } from "@/components/nda-card";
 import { ScopeCard } from "@/components/scope-card";
-import { draftFrom } from "@/lib/scope";
+import { ProjectCard } from "@/components/project-card";
+import { draftFrom, type ScopeVersion } from "@/lib/scope";
 import type { DataDetails } from "@/lib/nda";
 import { getIdentity, getRole } from "@/lib/role";
 import { PageSkeleton } from "@/components/skeleton";
@@ -108,7 +110,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
     getCallOutcomes(match.id),
     getNdaState(match.id),
   ]);
-  const scope = await getScope(match.id);
+  const [scope, project] = await Promise.all([getScope(match.id), getProject(match.id)]);
   const company = await getCompany(challenge.companyId);
 
   return (
@@ -160,7 +162,21 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
             data={nda.data}
           />
         )}
-        {(match.status === "scoping" || match.status === "project") && (
+        {(match.status === "project" || match.status === "completed") && (
+          <ProjectCard
+            matchId={match.id}
+            viewer="company"
+            identity={identity}
+            status={match.status}
+            counterpart={shortName(lab.lead)}
+            scopeVersion={acceptedVersion(scope.versions)}
+            startedAt={project.startedAt}
+            milestones={project.milestones}
+            reviews={project.reviews}
+            now={new Date().toISOString()}
+          />
+        )}
+        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
           <ScopeCard
             matchId={match.id}
             viewer="company"
@@ -192,6 +208,7 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
     getNdaState(match.id),
     getScope(match.id),
   ]);
+  const project = await getProject(match.id);
 
   return (
     <>
@@ -241,7 +258,21 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
             data={nda.data}
           />
         )}
-        {(match.status === "scoping" || match.status === "project") && (
+        {(match.status === "project" || match.status === "completed") && (
+          <ProjectCard
+            matchId={match.id}
+            viewer="researcher"
+            identity={identity}
+            status={match.status}
+            counterpart={shortName(company.contact)}
+            scopeVersion={acceptedVersion(scope.versions)}
+            startedAt={project.startedAt}
+            milestones={project.milestones}
+            reviews={project.reviews}
+            now={new Date().toISOString()}
+          />
+        )}
+        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
           <ScopeCard
             matchId={match.id}
             viewer="researcher"
@@ -422,3 +453,7 @@ function scopePrefill(challenge: Challenge, capacity: string, data: DataDetails)
     dataAccess: data.access,
   });
 }
+
+// The scope version both sides accepted, which the project follows.
+const acceptedVersion = (versions: ScopeVersion[]) =>
+  versions.find((v) => v.acceptedBy.includes("company") && v.acceptedBy.includes("researcher"))?.version ?? null;

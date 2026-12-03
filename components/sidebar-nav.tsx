@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, FilePlus2, FlaskConical, Inbox, ListChecks, MessagesSquare, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  FilePlus2,
+  FlaskConical,
+  FolderKanban,
+  Inbox,
+  ListChecks,
+  MessagesSquare,
+  type LucideIcon,
+} from "lucide-react";
 import type { Role } from "@/lib/demo-data";
 
 type NavItem = { label: string; icon: LucideIcon; href: string; badge?: number };
@@ -15,11 +24,13 @@ function navItems(role: Role, { main, conversations }: Badges, accountId: string
     ? [
         { label: "New Challenge", icon: FilePlus2, href: "/challenges/new" },
         { label: "My Challenges", icon: ListChecks, href: "/matches", badge: main },
+        { label: "Projects", icon: FolderKanban, href: "/projects" },
         { label: "Company Profile", icon: Building2, href: `/companies/${accountId}` },
       ]
     : [
         { label: "New Matches", icon: Inbox, href: "/challenges", badge: main },
         { label: "Conversations", icon: MessagesSquare, href: "/matches", badge: conversations },
+        { label: "Projects", icon: FolderKanban, href: "/projects" },
         { label: "Lab Profile", icon: FlaskConical, href: `/labs/${accountId}` },
       ];
 }

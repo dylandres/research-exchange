@@ -11,15 +11,31 @@ export const pipelineSteps = [
   { title: "Project", description: "The pilot or sponsored project starts." },
 ];
 
-// Index of the step a match is on. Project isn't tracked yet. A match can only close after the
+// Index of the step a match is on; a completed project is past the last step, so every step
+// shows as done. A match can only close after the
 // intro call so far (build plan #16 part A), so a closed match stays on Intro Call.
 export function currentStep(status: MatchStatus): number {
-  return { suggested: 0, notified: 0, interested: 1, intro_scheduled: 2, scoping: 3, project: 4, closed: 2 }[status];
+  return {
+    suggested: 0,
+    notified: 0,
+    interested: 1,
+    intro_scheduled: 2,
+    scoping: 3,
+    project: 4,
+    completed: 5,
+    closed: 2,
+  }[status];
 }
 
 // The conversation opens once the lab says yes, and goes read-only when the match closes.
 export function isConversationOpen(status: MatchStatus) {
-  return status === "interested" || status === "intro_scheduled" || status === "scoping" || status === "project";
+  return (
+    status === "interested" ||
+    status === "intro_scheduled" ||
+    status === "scoping" ||
+    status === "project" ||
+    status === "completed"
+  );
 }
 
 // Matches the lab has said yes to, open or closed: they stay in Conversations.
@@ -36,6 +52,7 @@ export const statusLabels: Record<Role, Record<MatchStatus, string>> = {
     intro_scheduled: "Intro call invite sent",
     scoping: "Scoping",
     project: "Project",
+    completed: "Completed",
     closed: "Closed",
   },
   researcher: {
@@ -45,6 +62,7 @@ export const statusLabels: Record<Role, Record<MatchStatus, string>> = {
     intro_scheduled: "Intro call invite received",
     scoping: "Scoping",
     project: "Project",
+    completed: "Completed",
     closed: "Closed",
   },
 };
@@ -59,11 +77,11 @@ export function matchLabel(
   call?: CallStatus | null,
   needsAnswer = false,
   ndaToSign = false,
-  scopeTodo: string | null = null,
+  todo: string | null = null,
 ) {
   if (needsAnswer) return "How did the call go?";
   if (ndaToSign) return "Sign the NDA";
-  if (scopeTodo) return scopeTodo;
+  if (todo) return todo;
   if (status === "intro_scheduled" && call === "accepted") return "Intro call booked";
   if (status === "intro_scheduled" && call === "declined")
     return role === "company" ? "New time requested" : "You asked for another time";

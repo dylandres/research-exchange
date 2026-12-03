@@ -116,5 +116,12 @@ test("send, comment, revise, and both accept: the match becomes a project", asyn
     { version: 2, side: "company" },
     { version: 2, side: "researcher" },
   ]);
+  // New Dec 3 (#16 part D): the accepted version's milestones become the project's checklist.
+  expect(await db.sql(`SELECT position, title FROM milestones WHERE match_id = 'm1' ORDER BY position`)).toEqual([
+    { position: 1, title: "Kickoff and data access" },
+    { position: 2, title: "False positives < 40%" },
+    { position: 3, title: "Sensitivity > 95%" },
+  ]);
+  await expect(labPage.getByRole("region", { name: "Project" })).toBeVisible();
   await lab.close();
 });

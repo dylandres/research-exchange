@@ -42,7 +42,8 @@ test.describe("sidebar", () => {
     await page.goto("/challenges/new");
     const nav = page.getByRole("navigation");
     // Changed Dec 3 (#9b): companies also get a Company Profile link.
-    await expect(nav.getByRole("link")).toHaveText(["New Challenge", /^My Challenges/, "Company Profile"]);
+    // Changed Dec 3 (#16 part D): both sides gained a Projects item.
+    await expect(nav.getByRole("link")).toHaveText(["New Challenge", /^My Challenges/, "Projects", "Company Profile"]);
     await expect(nav.getByRole("link", { name: "New Challenge" })).toHaveAttribute("aria-current", "page");
     // Seed: one lab (Dr. Morgan) said yes and is waiting.
     await expect(navBadge(page, "My Challenges")).toHaveText("1");
@@ -52,7 +53,7 @@ test.describe("sidebar", () => {
     await asRole(page, "researcher");
     await page.goto("/challenges");
     const nav = page.getByRole("navigation");
-    await expect(nav.getByRole("link")).toHaveText([/^New Matches/, "Conversations", "Lab Profile"]);
+    await expect(nav.getByRole("link")).toHaveText([/^New Matches/, "Conversations", "Projects", "Lab Profile"]);
     // Seed: two challenges the lab hasn't answered.
     await expect(navBadge(page, "New Matches")).toHaveText("2");
   });
@@ -69,8 +70,9 @@ test.describe("sidebar", () => {
       await page.goto("/");
       await expect(page.getByRole("navigation").getByRole("link").first()).toBeVisible();
       await expect(page.locator('[title="Not built yet"]')).toHaveCount(0);
-      // Changed Dec 3: "Company Profile" is built now (#9b), so it left this list.
-      for (const label of ["Dashboard", "Messages", "Projects", "Settings"]) {
+      // Changed Dec 3: "Company Profile" (#9b) and "Projects" (#16 part D) are built now, so they
+      // left this list.
+      for (const label of ["Dashboard", "Messages", "Settings"]) {
         await expect(page.getByRole("navigation").getByText(label, { exact: true })).toHaveCount(0);
       }
       await expect(page.getByPlaceholder(/Search/)).toHaveCount(0);

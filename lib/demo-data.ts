@@ -45,7 +45,7 @@ export type Challenge = {
 };
 
 export type MatchStatus =
-  "suggested" | "notified" | "interested" | "intro_scheduled" | "scoping" | "project" | "closed";
+  "suggested" | "notified" | "interested" | "intro_scheduled" | "scoping" | "project" | "completed" | "closed";
 
 export type Match = {
   id: string;

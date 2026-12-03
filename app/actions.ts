@@ -51,6 +51,7 @@ import {
   type ScopeFields,
   type ScopeSection,
 } from "@/lib/scope";
+import { changesMessage, completedMessage, confirmedMessage, deliveredMessage, MAX_RATING } from "@/lib/project";
 import { ADMIN_COOKIE, adminToken, isAdmin, reviewEnabled } from "@/lib/admin";
 
 export async function setRole(formData: FormData) {
@@ -757,9 +758,121 @@ export async function acceptScope(matchId: string, version: number, as: string):
     );
     if (sides.length === 2) {
       await rememberForDemo(client, "match", matchId);
-      await client.query(`UPDATE matches SET status = 'project' WHERE id = $1`, [matchId]);
+      await client.query(`UPDATE matches SET status = 'project', project_started_at = now() WHERE id = $1`, [matchId]);
+      // The accepted version's milestones become the project's checklist (build plan #16 part D).
+      await client.query(
+        `INSERT INTO milestones (match_id, position, title, due, deliverable, source)
+         SELECT $1, m.ord, m.value->>'title', coalesce(m.value->>'due', ''), coalesce(m.value->>'deliverable', ''), $3
+         FROM scopes s, jsonb_array_elements(s.milestones) WITH ORDINALITY AS m(value, ord)
+         WHERE s.id = $2`,
+        [matchId, rows[0].id, source],
+      );
     }
   });
+  refresh();
+  return {};
+}
+
+// ---- The project (build plan #16 part D) ----
+
+// Locks one milestone of a match that belongs to this side and is a running project.
+async function lockMilestone(client: Db, role: Role, matchId: string, milestoneId: string) {
+  const { rows } = await client.query<{ status: MatchStatus; title: string; delivered: boolean; confirmed: boolean }>(
+    `SELECT m.status, x.title, x.delivered_at IS NOT NULL AS delivered, x.confirmed_at IS NOT NULL AS confirmed
+     FROM milestones x JOIN matches m ON m.id = x.match_id JOIN challenges c ON c.id = m.challenge_id
+     WHERE x.id = $1 AND m.id = $2 AND ${role === "company" ? "c.company_id" : "m.lab_id"} = $3
+     FOR UPDATE OF x, m`,
+    [milestoneId, matchId, role === "company" ? await getCompanyId() : await getLabId()],
+  );
+  if (!rows[0] || rows[0].status !== "project") throw new Error("That milestone isn't part of a running project.");
+  return rows[0];
+}
+
+const postMessage = (client: Db, matchId: string, sender: Role, body: string, source: string) =>
+  client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, $2, $3, $4)`, [
+    matchId,
+    sender,
+    body,
+    source,
+  ]);
+
+// The lab marks a milestone delivered, with a note or link.
+export async function markMilestoneDelivered(
+  matchId: string,
+  milestoneId: string,
+  note: string,
+  as: string,
+): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "researcher") return { error: "role" };
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    const m = await lockMilestone(client, "researcher", matchId, milestoneId);
+    if (m.delivered) return;
+    await client.query(`UPDATE milestones SET delivered_at = now(), note = $2 WHERE id = $1`, [
+      milestoneId,
+      cleanText(note),
+    ]);
+    await postMessage(client, matchId, "researcher", deliveredMessage(m.title), source);
+  });
+  refresh();
+  return {};
+}
+
+// The company confirms a delivered milestone, or asks for changes (which reopens it). Confirming
+// the last one completes the project.
+export async function reviewMilestone(
+  matchId: string,
+  milestoneId: string,
+  decision: { confirm: true } | { confirm: false; note: string },
+  as: string,
+): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "company") return { error: "role" };
+  const note = decision.confirm ? "" : cleanText(decision.note);
+  if (!decision.confirm && !note) throw new Error("Say what needs to change.");
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    const m = await lockMilestone(client, "company", matchId, milestoneId);
+    if (!m.delivered || m.confirmed) return;
+    if (!decision.confirm) {
+      await client.query(`UPDATE milestones SET delivered_at = NULL, change_request = $2 WHERE id = $1`, [
+        milestoneId,
+        note,
+      ]);
+      await postMessage(client, matchId, "company", changesMessage(m.title, note), source);
+      return;
+    }
+    await client.query(`UPDATE milestones SET confirmed_at = now(), change_request = '' WHERE id = $1`, [milestoneId]);
+    await postMessage(client, matchId, "company", confirmedMessage(m.title), source);
+    const { rows } = await client.query<{ open: number }>(
+      `SELECT count(*)::int AS open FROM milestones WHERE match_id = $1 AND confirmed_at IS NULL`,
+      [matchId],
+    );
+    if (rows[0].open === 0) {
+      await rememberForDemo(client, "match", matchId);
+      await client.query(`UPDATE matches SET status = 'completed' WHERE id = $1`, [matchId]);
+      await postMessage(client, matchId, "company", completedMessage, source);
+    }
+  });
+  refresh();
+  return {};
+}
+
+// Each side leaves one short review once the project is completed.
+export async function leaveReview(
+  matchId: string,
+  rating: number,
+  body: string,
+  as: string,
+): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as) return { error: "role" };
+  const role = await getRole();
+  if (!Number.isInteger(rating) || rating < 1 || rating > MAX_RATING) throw new Error("Pick 1 to 5 stars.");
+  if ((await ownMatchStatus(role, matchId)) !== "completed")
+    throw new Error("Reviews open when the project completes.");
+  await pool.query(
+    `INSERT INTO reviews (match_id, side, rating, body, source) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+    [matchId, role, rating, cleanText(body), await writeSource()],
+  );
   refresh();
   return {};
 }

@@ -3,6 +3,7 @@ import { pool } from "@/lib/db";
 import type { FunnelCounts } from "@/lib/metrics";
 import type { DataDetails, Signatures } from "@/lib/nda";
 import type { ScopeComment, ScopeVersion } from "@/lib/scope";
+import type { ProjectMilestone, Review } from "@/lib/project";
 import type { CallOutcome, CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
@@ -30,13 +31,21 @@ const latestSentScope = `(SELECT id FROM scopes WHERE match_id = m.id AND sent_a
 const accepted = (side: string) =>
   `EXISTS (SELECT 1 FROM scope_acceptances a WHERE a.scope_id = ${latestSentScope} AND a.side = '${side}')`;
 const bothSigned = `(SELECT count(*) FROM nda_signatures n WHERE n.match_id = m.id) = 2`;
-const scopeTodo = (side: "company" | "researcher") =>
+const toReview = (side: string) =>
+  `(m.status = 'completed' AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.match_id = m.id AND r.side = '${side}'))`;
+const todo = (side: "company" | "researcher") =>
   side === "company"
     ? `CASE WHEN m.status = 'scoping' AND ${latestSentScope} IS NOT NULL AND NOT ${accepted("company")}
-         THEN 'Review the scope' END`
+         THEN 'Review the scope'
+         WHEN m.status = 'project' AND EXISTS (SELECT 1 FROM milestones x WHERE x.match_id = m.id
+           AND x.delivered_at IS NOT NULL AND x.confirmed_at IS NULL) THEN 'Milestone to confirm'
+         WHEN ${toReview("company")} THEN 'Leave a review' END`
     : `CASE WHEN m.status = 'scoping' AND ${bothSigned} AND ${latestSentScope} IS NULL THEN 'Draft the scope'
          WHEN m.status = 'scoping' AND ${accepted("company")} AND NOT ${accepted("researcher")}
-         THEN 'Accept the scope' END`;
+         THEN 'Accept the scope'
+         WHEN m.status = 'project' AND EXISTS (SELECT 1 FROM milestones x WHERE x.match_id = m.id
+           AND x.delivered_at IS NULL AND x.change_request <> '') THEN 'Changes requested'
+         WHEN ${toReview("researcher")} THEN 'Leave a review' END`;
 // True when the match is in scoping and this side hasn't signed the NDA (build plan #16 part B).
 const ndaToSign = (side: "company" | "researcher") => `(m.status = 'scoping'
   AND NOT EXISTS (SELECT 1 FROM nda_signatures n WHERE n.match_id = m.id AND n.side = '${side}'))`;
@@ -84,12 +93,12 @@ export async function getBadgeCounts(role: "company" | "researcher") {
          FROM matches m JOIN challenges c ON c.id = m.challenge_id
          WHERE c.company_id = $1 AND (m.status = 'interested'
            OR (m.status = 'intro_scheduled' AND ${latestCall} = 'declined') OR ${needsAnswer("company")}
-           OR ${ndaToSign("company")} OR ${scopeTodo("company")} IS NOT NULL)`
+           OR ${ndaToSign("company")} OR ${todo("company")} IS NOT NULL)`
       : // New Matches: unanswered challenges. Conversations: invites, or calls to say how they went.
         `SELECT count(*) FILTER (WHERE m.status = 'notified')::int AS main,
            count(*) FILTER (WHERE (m.status = 'intro_scheduled' AND ${latestCall} = 'pending')
              OR ${needsAnswer("researcher")} OR ${ndaToSign("researcher")}
-             OR ${scopeTodo("researcher")} IS NOT NULL)::int AS conversations
+             OR ${todo("researcher")} IS NOT NULL)::int AS conversations
          FROM matches m WHERE m.lab_id = $1`,
     [role === "company" ? await getCompanyId() : await getLabId()],
   );
@@ -147,7 +156,7 @@ export type MatchSummary = Match & {
   callStatus: CallStatus | null;
   needsAnswer: boolean;
   ndaToSign: boolean;
-  scopeTodo: string | null;
+  todo: string | null;
   challengeTitle: string;
   labName: string;
   labLead: string;
@@ -161,7 +170,7 @@ export async function getCompanyMatches() {
     `SELECT ${matchColumns}, c.title AS "challengeTitle", l.name AS "labName", l.lead AS "labLead",
        (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
        ${latestCall} AS "callStatus", ${needsAnswer("company")} AS "needsAnswer",
-       ${ndaToSign("company")} AS "ndaToSign", ${scopeTodo("company")} AS "scopeTodo"
+       ${ndaToSign("company")} AS "ndaToSign", ${todo("company")} AS "todo"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN labs l ON l.id = m.lab_id
@@ -196,7 +205,7 @@ export type ConversationSummary = Match & {
   callStatus: CallStatus | null;
   needsAnswer: boolean;
   ndaToSign: boolean;
-  scopeTodo: string | null;
+  todo: string | null;
   challengeTitle: string;
   companyName: string;
   companyInitial: string;
@@ -212,11 +221,11 @@ export async function getLabConversations() {
        co.initial AS "companyInitial", co.color AS "companyColor", co.contact,
        (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
        ${latestCall} AS "callStatus", ${needsAnswer("researcher")} AS "needsAnswer",
-       ${ndaToSign("researcher")} AS "ndaToSign", ${scopeTodo("researcher")} AS "scopeTodo"
+       ${ndaToSign("researcher")} AS "ndaToSign", ${todo("researcher")} AS "todo"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
-     WHERE m.lab_id = $1 AND m.status IN ('interested', 'intro_scheduled', 'scoping', 'project', 'closed')
+     WHERE m.lab_id = $1 AND m.status IN ('interested', 'intro_scheduled', 'scoping', 'project', 'completed', 'closed')
      ORDER BY m.interested_at DESC NULLS LAST, m.score DESC`,
     [await getLabId()],
   );
@@ -368,4 +377,59 @@ export async function getScope(matchId: string): Promise<{ versions: ScopeVersio
     ),
   ]);
   return { versions, comments };
+}
+
+// A project's start, milestones and reviews (build plan #16 part D). Callers must already have
+// checked the match is the viewer's.
+export async function getProject(matchId: string) {
+  const [[match], milestones, reviews] = await Promise.all([
+    query<{ startedAt: string | null }>(`SELECT project_started_at AS "startedAt" FROM matches WHERE id = $1`, [
+      matchId,
+    ]),
+    query<ProjectMilestone>(
+      `SELECT id, title, due, deliverable, delivered_at AS "deliveredAt", note, change_request AS "changeRequest",
+         confirmed_at AS "confirmedAt"
+       FROM milestones WHERE match_id = $1 ORDER BY position`,
+      [matchId],
+    ),
+    query<Review & { side: "company" | "researcher" }>(`SELECT side, rating, body FROM reviews WHERE match_id = $1`, [
+      matchId,
+    ]),
+  ]);
+  return {
+    startedAt: match?.startedAt ?? null,
+    milestones,
+    reviews: Object.fromEntries(reviews.map(({ side, ...r }) => [side, r])) as Partial<
+      Record<"company" | "researcher", Review>
+    >,
+  };
+}
+
+export type ProjectListItem = {
+  matchId: string;
+  title: string;
+  partner: string; // the lab or company name
+  status: "project" | "completed";
+  startedAt: string | null;
+  confirmed: number;
+  total: number;
+  next: string | null; // the first milestone not yet confirmed
+};
+
+// This side's running and completed projects, newest first.
+export async function getProjects(role: "company" | "researcher"): Promise<ProjectListItem[]> {
+  const own = role === "company" ? "c.company_id = $1" : "m.lab_id = $1";
+  return query<ProjectListItem>(
+    `SELECT m.id AS "matchId", c.title, ${role === "company" ? "l.name" : "co.name"} AS partner, m.status,
+       m.project_started_at AS "startedAt",
+       (SELECT count(*) FROM milestones x WHERE x.match_id = m.id AND x.confirmed_at IS NOT NULL)::int AS confirmed,
+       (SELECT count(*) FROM milestones x WHERE x.match_id = m.id)::int AS total,
+       (SELECT title FROM milestones x WHERE x.match_id = m.id AND x.confirmed_at IS NULL
+        ORDER BY position LIMIT 1) AS next
+     FROM matches m JOIN challenges c ON c.id = m.challenge_id JOIN labs l ON l.id = m.lab_id
+       JOIN companies co ON co.id = c.company_id
+     WHERE ${own} AND m.status IN ('project', 'completed')
+     ORDER BY m.status = 'completed', m.project_started_at DESC NULLS LAST`,
+    [role === "company" ? await getCompanyId() : await getLabId()],
+  );
 }

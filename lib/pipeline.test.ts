@@ -41,6 +41,7 @@ describe("pipeline", () => {
         "intro_scheduled",
         "scoping",
         "project",
+        "completed",
         "closed",
       ] as const) {
         expect(statusLabels[role][status]).toBeTruthy();
@@ -111,6 +112,9 @@ describe("after the intro call", () => {
     expect(matchLabel("company", "scoping", "accepted", false, false, "Review the scope")).toBe("Review the scope");
     expect(matchLabel("company", "project")).toBe("Project");
     expect(currentStep("project")).toBe(4);
+    // New Dec 3 (#16 part D): a completed project is past the last step (all done).
+    expect(currentStep("completed")).toBe(5);
+    expect(matchLabel("researcher", "completed")).toBe("Completed");
     expect(isConversationOpen("project")).toBe(true);
   });
 

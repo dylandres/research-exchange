@@ -77,7 +77,7 @@ export function ScopeCard(props: Props) {
       </div>
 
       <p role="status" className="mt-1 text-sm text-zinc-500">
-        {status === "project"
+        {status === "project" || status === "completed"
           ? `You both accepted version ${sent?.version}. This is the plan the project follows.`
           : !sent
             ? viewer === "researcher"

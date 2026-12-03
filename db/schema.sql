@@ -125,7 +125,7 @@ ALTER TABLE challenges ADD COLUMN IF NOT EXISTS hours_per_week text NOT NULL DEF
 -- which labs can't see, until the team sends them from /admin.
 ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_status_check;
 ALTER TABLE matches ADD CONSTRAINT matches_status_check
-  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled', 'scoping', 'project', 'closed'));
+  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled', 'scoping', 'project', 'completed', 'closed'));
 
 CREATE TABLE IF NOT EXISTS settings (
   key   text PRIMARY KEY,
@@ -204,4 +204,30 @@ CREATE TABLE IF NOT EXISTS scope_acceptances (
   source      text NOT NULL DEFAULT 'live',
   accepted_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (scope_id, side)
+);
+
+-- Dec 3: the project (build plan #16 part D). Milestones are copied from the accepted scope.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS project_started_at timestamptz;
+CREATE TABLE IF NOT EXISTS milestones (
+  id             text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  match_id       text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  position       integer NOT NULL,
+  title          text NOT NULL,
+  due            text NOT NULL DEFAULT '',
+  deliverable    text NOT NULL DEFAULT '',
+  delivered_at   timestamptz,
+  note           text NOT NULL DEFAULT '',
+  change_request text NOT NULL DEFAULT '',
+  confirmed_at   timestamptz,
+  source         text NOT NULL DEFAULT 'live',
+  UNIQUE (match_id, position)
+);
+CREATE TABLE IF NOT EXISTS reviews (
+  match_id   text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  side       text NOT NULL CHECK (side IN ('company', 'researcher')),
+  rating     integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  body       text NOT NULL DEFAULT '',
+  source     text NOT NULL DEFAULT 'live',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, side)
 );

@@ -15,6 +15,7 @@ const statusColors: Record<MatchStatus, string> = {
   intro_scheduled: "bg-sky-50 text-sky-700",
   scoping: "bg-violet-50 text-violet-700",
   project: "bg-emerald-50 text-emerald-700",
+  completed: "bg-emerald-50 text-emerald-700",
   closed: "bg-zinc-100 text-zinc-500",
 };
 
@@ -91,7 +92,7 @@ async function MatchList() {
                           {match.score}% match
                         </span>
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[match.status]}`}>
-                          {matchLabel("company", match.status, match.callStatus, match.needsAnswer, match.ndaToSign, match.scopeTodo)}
+                          {matchLabel("company", match.status, match.callStatus, match.needsAnswer, match.ndaToSign, match.todo)}
                         </span>
                       </div>
                       <p className="text-sm text-zinc-500">{match.labLead}</p>
@@ -147,7 +148,7 @@ async function ConversationList() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium text-zinc-900">{c.challengeTitle}</p>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[c.status]}`}>
-                    {matchLabel("researcher", c.status, c.callStatus, c.needsAnswer, c.ndaToSign, c.scopeTodo)}
+                    {matchLabel("researcher", c.status, c.callStatus, c.needsAnswer, c.ndaToSign, c.todo)}
                   </span>
                 </div>
                 <p className="text-sm text-zinc-500">Conversation with {c.contact}</p>
