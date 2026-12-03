@@ -55,6 +55,7 @@ export async function resetDemoData() {
         engagement_types = ARRAY(SELECT jsonb_array_elements_text(u.prev->'engagement_types'))
       FROM demo_undo u WHERE u.kind = 'company' AND u.row_id = c.id`);
     await client.query(`DELETE FROM messages WHERE source = 'demo'`);
+    await client.query(`DELETE FROM call_outcomes WHERE source = 'demo'`);
     await client.query(`DELETE FROM intro_invites WHERE source = 'demo'`);
     // Deleting a demo challenge also deletes its matches, messages and invites (ON DELETE CASCADE).
     await client.query(`DELETE FROM challenges WHERE source = 'demo'`);

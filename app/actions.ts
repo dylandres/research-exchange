@@ -15,7 +15,18 @@ import {
 } from "@/lib/demo-data";
 import { formatSlot } from "@/lib/format";
 import { challengeDetails, cleanText, durationLabel, matchLabs, toLines } from "@/lib/matching";
-import { callTurn, inviteReply, isConversationOpen, type CallStatus } from "@/lib/pipeline";
+import {
+  callTurn,
+  canRecordOutcome,
+  inviteReply,
+  isConversationOpen,
+  notFitReasons,
+  outcomeMessage,
+  statusAfterOutcomes,
+  type CallChoice,
+  type CallOutcome,
+  type CallStatus,
+} from "@/lib/pipeline";
 import {
   COMPANY_COOKIE,
   getCompanyId,
@@ -445,4 +456,70 @@ export async function updateCompanyProfile(input: {
     ],
   );
   refresh();
+}
+
+// Each side says how the intro call went, once it has ended (build plan #16 part A). Both
+// continuing moves the match to scoping; either "not a fit" closes it for both. One answer per side.
+export async function recordCallOutcome(
+  matchId: string,
+  choice: CallChoice,
+  reason: string,
+  as: string,
+): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as) return { error: "role" };
+  const role = await getRole();
+  if (choice !== "continue" && choice !== "not_fit") throw new Error("Unknown answer.");
+  const outcome: CallOutcome = { choice, reason: choice === "not_fit" ? reason : "" };
+  if (choice === "not_fit" && !notFitReasons.includes(reason)) throw new Error("Pick a reason.");
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [match],
+    } = await client.query<{ status: MatchStatus; call: CallStatus | null; starts_at: Date | null }>(
+      `SELECT m.status, i.status AS call, i.starts_at
+       FROM matches m JOIN challenges c ON c.id = m.challenge_id
+       LEFT JOIN LATERAL (SELECT status, starts_at FROM intro_invites WHERE match_id = m.id
+         ORDER BY created_at DESC LIMIT 1) i ON true
+       WHERE m.id = $1 AND ${role === "company" ? "c.company_id" : "m.lab_id"} = $2
+       FOR UPDATE OF m`,
+      [matchId, role === "company" ? await getCompanyId() : await getLabId()],
+    );
+    if (!match) throw new Error("Not your match.");
+    if (!canRecordOutcome(match.status, match.call, match.starts_at, new Date())) {
+      throw new Error("You can say how the call went once it has ended.");
+    }
+    const source = await writeSource();
+    const { rowCount } = await client.query(
+      `INSERT INTO call_outcomes (match_id, side, choice, reason, source) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT DO NOTHING`,
+      [matchId, role, outcome.choice, outcome.reason, source],
+    );
+    if (rowCount) {
+      await client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, $2, $3, $4)`, [
+        matchId,
+        role,
+        outcomeMessage(outcome),
+        source,
+      ]);
+      const { rows } = await client.query<CallOutcome & { side: Role }>(
+        `SELECT side, choice, reason FROM call_outcomes WHERE match_id = $1`,
+        [matchId],
+      );
+      const next = statusAfterOutcomes(Object.fromEntries(rows.map(({ side, ...o }) => [side, o])));
+      if (next) {
+        await rememberForDemo(client, "match", matchId);
+        await client.query(`UPDATE matches SET status = $2 WHERE id = $1`, [matchId, next]);
+      }
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  refresh();
+  return {};
 }

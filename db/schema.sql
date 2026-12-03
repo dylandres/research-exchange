@@ -125,7 +125,7 @@ ALTER TABLE challenges ADD COLUMN IF NOT EXISTS hours_per_week text NOT NULL DEF
 -- which labs can't see, until the team sends them from /admin.
 ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_status_check;
 ALTER TABLE matches ADD CONSTRAINT matches_status_check
-  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled'));
+  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled', 'scoping', 'closed'));
 
 CREATE TABLE IF NOT EXISTS settings (
   key   text PRIMARY KEY,
@@ -133,3 +133,15 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 -- Challenges submitted while review was on wait in the console until the team sends them.
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS in_review boolean NOT NULL DEFAULT false;
+
+-- Dec 3: after the intro call (build plan #16 part A). Each side says how the call went; both
+-- continuing moves the match to 'scoping', either "not a fit" closes it.
+CREATE TABLE IF NOT EXISTS call_outcomes (
+  match_id   text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  side       text NOT NULL CHECK (side IN ('company', 'researcher')),
+  choice     text NOT NULL CHECK (choice IN ('continue', 'not_fit')),
+  reason     text NOT NULL DEFAULT '',
+  source     text NOT NULL DEFAULT 'live',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, side)
+);

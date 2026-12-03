@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   callTurn,
+  canRecordOutcome,
   currentStep,
   inviteReply,
+  isConversation,
   isConversationOpen,
   matchLabel,
+  outcomeMessage,
   pipelineSteps,
+  statusAfterOutcomes,
   statusLabels,
 } from "@/lib/pipeline";
 
@@ -30,7 +34,7 @@ describe("pipeline", () => {
 
   it("labels every status for both sides", () => {
     for (const role of ["company", "researcher"] as const) {
-      for (const status of ["suggested", "notified", "interested", "intro_scheduled"] as const) {
+      for (const status of ["suggested", "notified", "interested", "intro_scheduled", "scoping", "closed"] as const) {
         expect(statusLabels[role][status]).toBeTruthy();
       }
     }
@@ -60,6 +64,55 @@ describe("pipeline", () => {
     );
     expect(inviteReply("declined", at)).toBe(
       "Could we find another time than Mon, Dec 7, 2:00 PM ET? Please propose a new one.",
+    );
+  });
+});
+
+// New Dec 3 (build plan #16 part A): what happens after the intro call.
+describe("after the intro call", () => {
+  const start = new Date("2026-12-07T15:00:00Z");
+
+  it("asks for an answer only once an accepted call has ended", () => {
+    expect(canRecordOutcome("intro_scheduled", "accepted", start, new Date("2026-12-07T15:29:00Z"))).toBe(false);
+    expect(canRecordOutcome("intro_scheduled", "accepted", start, new Date("2026-12-07T15:30:00Z"))).toBe(true);
+    expect(canRecordOutcome("intro_scheduled", "pending", start, new Date("2026-12-08T00:00:00Z"))).toBe(false);
+    expect(canRecordOutcome("intro_scheduled", "declined", start, new Date("2026-12-08T00:00:00Z"))).toBe(false);
+    expect(canRecordOutcome("scoping", "accepted", start, new Date("2026-12-08T00:00:00Z"))).toBe(false);
+    expect(canRecordOutcome("intro_scheduled", "accepted", null, new Date("2026-12-08T00:00:00Z"))).toBe(false);
+  });
+
+  it("moves to scoping only when both continue, and closes on either not a fit", () => {
+    const go = { choice: "continue", reason: "" } as const;
+    const no = { choice: "not_fit", reason: "Budget" } as const;
+    expect(statusAfterOutcomes({})).toBeNull();
+    expect(statusAfterOutcomes({ company: go })).toBeNull();
+    expect(statusAfterOutcomes({ company: go, researcher: go })).toBe("scoping");
+    expect(statusAfterOutcomes({ researcher: no })).toBe("closed");
+    expect(statusAfterOutcomes({ company: go, researcher: no })).toBe("closed");
+  });
+
+  it("puts scoping and closed matches on the right step, with labels for both sides", () => {
+    expect(currentStep("scoping")).toBe(3);
+    expect(currentStep("closed")).toBe(2);
+    expect(matchLabel("company", "scoping")).toBe("Scoping");
+    expect(matchLabel("researcher", "closed")).toBe("Closed");
+    expect(matchLabel("company", "intro_scheduled", "accepted", true)).toBe("How did the call go?");
+  });
+
+  it("keeps the chat open in scoping and read-only once closed", () => {
+    expect(isConversationOpen("scoping")).toBe(true);
+    expect(isConversationOpen("closed")).toBe(false);
+    expect(isConversation("closed")).toBe(true);
+    expect(callTurn("scoping", "accepted")).toBeNull();
+    expect(callTurn("closed", null)).toBeNull();
+  });
+
+  it("writes the chat message for each answer", () => {
+    expect(outcomeMessage({ choice: "continue", reason: "" })).toBe(
+      "Thanks for the call. I'd like to continue to scoping.",
+    );
+    expect(outcomeMessage({ choice: "not_fit", reason: "Data access" })).toBe(
+      "Thanks for the call. This isn't a fit for us right now (Data access).",
     );
   });
 });

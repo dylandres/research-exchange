@@ -3,9 +3,20 @@
 import Link from "next/link";
 import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, Clock, Lock, Send, Video } from "lucide-react";
-import { respondToInvite, sendIntroInvite, sendMessage } from "@/app/actions";
+import { recordCallOutcome, respondToInvite, sendIntroInvite, sendMessage } from "@/app/actions";
 import type { MatchStatus, Role } from "@/lib/demo-data";
-import { callTurn, currentStep, inviteReply, isConversationOpen, pipelineSteps, type CallStatus } from "@/lib/pipeline";
+import {
+  callTurn,
+  currentStep,
+  inviteReply,
+  isConversationOpen,
+  notFitReasons,
+  outcomeMessage,
+  pipelineSteps,
+  type CallChoice,
+  type CallOutcome,
+  type CallStatus,
+} from "@/lib/pipeline";
 import { RoleChangedNotice } from "@/components/auto-refresh";
 import { quickReplies, type ReplyContext } from "@/lib/quick-replies";
 import { StepList } from "@/components/collaboration-steps";
@@ -26,6 +37,8 @@ type Props = {
   slots: Slot[]; // suggested times the company can offer (unused for the researcher)
   calendar: CalendarDay[]; // every bookable day and time, for "Pick another day and time"
   invite: Invite | null; // the latest invite sent, if any, and the lab's answer
+  callEnded: boolean; // the booked call is over (build plan #16 part A)
+  outcomes: Partial<Record<Role, CallOutcome>>; // how each side said the call went
   // Server-rendered pieces: the top card's content, links beside it, and cards below it.
   // What the quick replies need to write a real draft (lib/quick-replies.ts).
   replyContext: Omit<ReplyContext, "viewer" | "to" | "invite">;
@@ -44,6 +57,8 @@ export function MatchDetails({
   slots,
   calendar,
   invite,
+  callEnded,
+  outcomes: savedOutcomes,
   replyContext,
   summary,
   links,
@@ -55,6 +70,11 @@ export function MatchDetails({
     { id: `pending-${list.length}`, from: viewer, body, time: "Sending..." },
   ]);
   const [invited, setOptimisticInvite] = useOptimistic(invite);
+  const [outcomes, setOptimisticOutcome] = useOptimistic(
+    savedOutcomes,
+    (saved: Partial<Record<Role, CallOutcome>>, outcome: CallOutcome) => ({ ...saved, [viewer]: outcome }),
+  );
+  const [notFitReason, setNotFitReason] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
   const [slotId, setSlotId] = useState<string | null>(null);
@@ -111,26 +131,46 @@ export function MatchDetails({
     });
   };
 
+  const answerCall = (choice: CallChoice, reason = "") => {
+    startTransition(async () => {
+      const outcome = { choice, reason };
+      setOptimisticOutcome(outcome);
+      addMessage(outcomeMessage(outcome));
+      const result = await recordCallOutcome(matchId, choice, reason, identity);
+      if (result.error === "role") setRoleChanged(true);
+    });
+  };
+  const other: Role = isCompany ? "researcher" : "company";
+  const afterCall = status === "scoping" || status === "closed" || (status === "intro_scheduled" && callEnded);
+  // Who closed the match and why, from the "not a fit" answer.
+  const closedBy = (["company", "researcher"] as const).find((side) => outcomes[side]?.choice === "not_fit");
+
   const callNote = !invited
     ? "Not scheduled yet"
-    : invited.status === "accepted"
-      ? `Booked for ${invited.day}, ${invited.time}`
-      : invited.status === "declined"
-        ? "New time needed"
-        : `Invite sent for ${invited.day}, ${invited.time}`;
+    : afterCall
+      ? "Call done"
+      : invited.status === "accepted"
+        ? `Booked for ${invited.day}, ${invited.time}`
+        : invited.status === "declined"
+          ? "New time needed"
+          : `Invite sent for ${invited.day}, ${invited.time}`;
 
   const steps = pipelineSteps.map((s, i) => ({
     title: s.title,
-    description: i === 2 && open ? callNote : "",
+    description:
+      i === 2 && (open || status === "closed") ? callNote : i === 3 && status === "scoping" ? "NDA and scope next" : "",
   }));
 
-  const banner = open
-    ? isCompany
-      ? `${counterpart.shortName} expressed interest in your challenge`
-      : "You said yes to this challenge"
-    : isCompany
-      ? `Waiting for ${counterpart.shortName} to respond`
-      : "You haven't answered this challenge yet";
+  const banner =
+    status === "closed"
+      ? "This match is closed"
+      : open
+        ? isCompany
+          ? `${counterpart.shortName} expressed interest in your challenge`
+          : "You said yes to this challenge"
+        : isCompany
+          ? `Waiting for ${counterpart.shortName} to respond`
+          : "You haven't answered this challenge yet";
 
   if (roleChanged) return <RoleChangedNotice />;
 
@@ -147,7 +187,7 @@ export function MatchDetails({
                 {isCompany && (
                   <button
                     type="button"
-                    disabled={!open}
+                    disabled={!open || afterCall}
                     title={open ? undefined : "Available once the lab says yes"}
                     onClick={() => {
                       slotsRef.current?.scrollIntoView({
@@ -271,6 +311,11 @@ export function MatchDetails({
                 Keep messages to the problem statement. Share data only after an NDA is signed.
               </p>
             </form>
+          ) : status === "closed" ? (
+            <p className="mt-auto flex items-center gap-2 border-t border-zinc-100 p-4 text-sm text-zinc-500">
+              <Lock className="size-4 shrink-0" />
+              This match is closed, so the conversation is read-only.
+            </p>
           ) : (
             <p className="mt-auto flex items-center gap-2 border-t border-zinc-100 p-4 text-sm text-zinc-500">
               <Lock className="size-4 shrink-0" />
@@ -290,9 +335,93 @@ export function MatchDetails({
         </section>
 
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
-          <h2 className="font-semibold text-zinc-900">{isCompany ? "Propose an intro call" : "Intro call"}</h2>
+          <h2 className="font-semibold text-zinc-900">
+            {afterCall ? "After the intro call" : isCompany ? "Propose an intro call" : "Intro call"}
+          </h2>
 
-          {!open ? (
+          {status === "closed" ? (
+            <p role="status" className="mt-3 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
+              {closedBy === viewer ? "You" : counterpart.shortName} said it&apos;s not a fit
+              {closedBy && outcomes[closedBy]?.reason ? ` (${outcomes[closedBy]?.reason})` : ""}. This match is closed
+              for both sides.
+            </p>
+          ) : status === "scoping" ? (
+            <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
+              <CheckCircle2 className="size-5 shrink-0 fill-emerald-600 text-white" />
+              <span>
+                You both chose to continue. Next is scoping: an NDA and a written plan with milestones. Use the chat to
+                agree on the first steps.
+              </span>
+            </p>
+          ) : afterCall ? (
+            <div className="mt-3 flex flex-col gap-3 text-sm">
+              <p className="text-zinc-600">
+                How did the call go? You move to scoping when you both choose to continue.
+              </p>
+              {outcomes[other]?.choice === "continue" && (
+                <p className="rounded-lg bg-emerald-50 p-3 text-zinc-700">{counterpart.shortName} wants to continue.</p>
+              )}
+              {outcomes[viewer] ? (
+                <p role="status" className="rounded-lg bg-zinc-100 p-3 text-zinc-700">
+                  You chose to continue. Waiting for {counterpart.shortName}.
+                </p>
+              ) : notFitReason === null ? (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => answerCall("continue")}
+                    className="flex-1 rounded-lg bg-brand px-3 py-2 font-semibold text-white hover:bg-brand/90"
+                  >
+                    Continue to scoping
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotFitReason("")}
+                    className="rounded-lg border border-zinc-200 px-3 py-2 font-medium text-zinc-700 hover:bg-zinc-50"
+                  >
+                    Not a fit
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+                  <label htmlFor="not-fit-reason" className="font-medium text-zinc-900">
+                    Why isn&apos;t it a fit?
+                  </label>
+                  <select
+                    id="not-fit-reason"
+                    value={notFitReason}
+                    onChange={(e) => setNotFitReason(e.target.value)}
+                    className="rounded-lg border border-zinc-200 px-3 py-2"
+                  >
+                    <option value="">Choose a reason...</option>
+                    {notFitReasons.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-zinc-500">
+                    This closes the match for both sides. {counterpart.shortName} sees the reason.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={!notFitReason}
+                      onClick={() => answerCall("not_fit", notFitReason)}
+                      className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      Close the match
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotFitReason(null)}
+                      className="rounded-lg px-3 py-2 font-medium text-zinc-600 hover:bg-zinc-100"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : !open ? (
             <p className="mt-1 flex gap-2 text-sm text-zinc-500">
               <Lock className="mt-0.5 size-4 shrink-0" />
               {isCompany
