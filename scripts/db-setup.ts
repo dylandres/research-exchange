@@ -8,7 +8,16 @@
 
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { challenges, companies, companyProfiles, intakeExamples, labs, matches, messages } from "../lib/demo-data.ts";
+import {
+  challenges,
+  companies,
+  companyProfiles,
+  intakeExamples,
+  labs,
+  matches,
+  messages,
+  seedPipeline,
+} from "../lib/demo-data.ts";
 
 const reset = process.argv.includes("--reset");
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
@@ -124,6 +133,104 @@ try {
       sent_at: msg.sentAt,
     });
   }
+  // The seed matches further along the path (see seedPipeline). Their rows are only added once:
+  // ON CONFLICT DO NOTHING, and the match columns only while still empty.
+  const daysAgo = (n: number, hour = 14) => {
+    const d = new Date(Date.now() - n * 24 * 60 * 60_000);
+    d.setUTCHours(hour + 5, 0, 0, 0); // about that hour in New York
+    return d;
+  };
+  // Only for matches still in their seeded step, so an older database whose m8 or m10 moved on
+  // (or never got there) isn't given a call or project that contradicts it.
+  const { rows: ready } = await client.query<{ id: string }>(
+    `SELECT id FROM matches WHERE (id = 'm8' AND status = 'intro_scheduled') OR (id = 'm10' AND status = 'project')`,
+  );
+  const inStep = new Set(ready.map((r) => r.id));
+  const p = {
+    ...seedPipeline,
+    invites: seedPipeline.invites.filter((i) => inStep.has(i.matchId)),
+    callOutcomes: seedPipeline.callOutcomes.filter((o) => inStep.has(o.matchId)),
+    ndaSignatures: seedPipeline.ndaSignatures.filter((n) => inStep.has(n.matchId)),
+  };
+  for (const inv of p.invites) {
+    await insert("intro_invites", {
+      id: inv.id,
+      match_id: inv.matchId,
+      starts_at: daysAgo(inv.daysAgo),
+      created_at: daysAgo(inv.daysAgo + 3),
+      status: "accepted",
+      responded_at: daysAgo(inv.daysAgo + 2),
+      source: "seed",
+    });
+  }
+  for (const o of p.callOutcomes) {
+    await insert("call_outcomes", {
+      match_id: o.matchId,
+      side: o.side,
+      choice: "continue",
+      source: "seed",
+      created_at: daysAgo(o.daysAgo, 16),
+    });
+  }
+  for (const n of p.ndaSignatures) {
+    await insert("nda_signatures", {
+      match_id: n.matchId,
+      side: n.side,
+      name: n.name,
+      source: "seed",
+      signed_at: daysAgo(n.daysAgo),
+    });
+  }
+  if (inStep.has(p.scope.matchId)) {
+    const d = p.dataDetails;
+    await client.query(
+      `UPDATE matches SET data_what = $2, data_format = $3, data_size = $4, data_access = $5
+       WHERE id = $1 AND data_what = ''`,
+      [d.matchId, d.what, d.format, d.size, d.access],
+    );
+    const s = p.scope;
+    await insert("scopes", {
+      id: s.id,
+      match_id: s.matchId,
+      version: 1,
+      approach: s.approach,
+      milestones: JSON.stringify(p.milestones.map(({ title, due, deliverable }) => ({ title, due, deliverable }))),
+      timeline: s.timeline,
+      team: s.team,
+      engagement: s.engagement,
+      data: s.data,
+      ip_terms: s.ipTerms,
+      sent_at: daysAgo(s.daysAgo),
+      source: "seed",
+    });
+    for (const side of ["company", "researcher"]) {
+      await insert("scope_acceptances", {
+        scope_id: s.id,
+        side,
+        source: "seed",
+        accepted_at: daysAgo(p.projectStartedDaysAgo),
+      });
+    }
+    await client.query(`UPDATE matches SET project_started_at = $2 WHERE id = $1 AND project_started_at IS NULL`, [
+      s.matchId,
+      daysAgo(p.projectStartedDaysAgo, 9),
+    ]);
+    for (const [i, m] of p.milestones.entries()) {
+      await insert("milestones", {
+        id: `${s.matchId}-milestone-${i + 1}`,
+        match_id: s.matchId,
+        position: i + 1,
+        title: m.title,
+        due: m.due,
+        deliverable: m.deliverable,
+        delivered_at: m.deliveredDaysAgo === null ? null : daysAgo(m.deliveredDaysAgo, 10),
+        note: m.note,
+        confirmed_at: m.confirmedDaysAgo === null ? null : daysAgo(m.confirmedDaysAgo),
+        source: "seed",
+      });
+    }
+  }
+
   // Seed rows are tagged 'seed', so the metrics page counts only real activity ('live').
   await client.query(`UPDATE challenges SET source = 'seed' WHERE id = ANY($1) AND source = 'live'`, [
     challenges.map((c) => c.id),

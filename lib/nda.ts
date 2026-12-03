@@ -18,8 +18,9 @@ export type Signatures = Partial<Record<Role, Signature>>;
 export const ndaSigned = (signatures: Signatures) => Boolean(signatures.company && signatures.researcher);
 
 // Data details unlock only in scoping, once both sides signed.
+// The company can share or update data details once both signed, through scoping and the project.
 export function canShareData(status: string, signatures: Signatures) {
-  return status === "scoping" && ndaSigned(signatures);
+  return (status === "scoping" || status === "project") && ndaSigned(signatures);
 }
 
 export const signedMessage = (name: string) => `Signed the NDA as ${name}.`;

@@ -625,7 +625,7 @@ export const matches: Match[] = [
     challengeId: "delivery-routing",
     labId: "nyu-robotics",
     score: 90,
-    status: "interested",
+    status: "intro_scheduled",
     whyMatched: "Fleet planning in changing city conditions is this lab's focus, with a Manhattan delivery simulator.",
     sharedAreas: ["Operations Research", "Optimization"],
   },
@@ -643,7 +643,7 @@ export const matches: Match[] = [
     challengeId: "contract-obligations",
     labId: "ct-language",
     score: 90,
-    status: "notified",
+    status: "project",
     whyMatched: "Extraction from long documents and confidence flags are exactly this lab's two research lines.",
     sharedAreas: ["Natural Language Processing", "Machine Learning"],
   },
@@ -678,4 +678,99 @@ export const messages: Message[] = [
     body: "Hi Nina, re-planning routes as orders arrive is what our delivery simulator was built for. I'd like to hear how often you re-plan today.",
     sentAt: "2026-11-21T09:30:00-05:00",
   },
+  {
+    id: "msg5",
+    matchId: "m8",
+    from: "company",
+    body: "Several times an hour at peak. I've sent an invite for a call so we can walk you through the dispatch board.",
+    sentAt: "2026-11-21T13:10:00-05:00",
+  },
+  {
+    id: "msg6",
+    matchId: "m10",
+    from: "researcher",
+    body: "Hi Omar, finding obligations and their deadlines in long contracts is one of our two main research lines, and we have a labeled set of 1,200 commercial contracts to start from.",
+    sentAt: "2026-11-11T11:20:00-05:00",
+  },
+  {
+    id: "msg7",
+    matchId: "m10",
+    from: "company",
+    body: "That's a great starting point. Our biggest pain is renewal and notice deadlines buried in amendments.",
+    sentAt: "2026-11-11T15:45:00-05:00",
+  },
 ];
+
+// Dec 3: two seed matches further along the path, so a live demo can show every step. The
+// after-call steps need an intro call that has already ended, which can't happen on stage.
+// Dates are days before db:setup runs. Fictional, like everything here.
+// - m8 (Parcel Loop, Prof. Reyes): the intro call was yesterday; both sides are asked how it went.
+// - m10 (Clause AI, Dr. Okafor): a running project with one milestone waiting for confirmation.
+export const seedPipeline = {
+  invites: [
+    { id: "inv-m8", matchId: "m8", daysAgo: 1 },
+    { id: "inv-m10", matchId: "m10", daysAgo: 20 },
+  ],
+  callOutcomes: [
+    { matchId: "m10", side: "company", daysAgo: 20 },
+    { matchId: "m10", side: "researcher", daysAgo: 20 },
+  ],
+  ndaSignatures: [
+    { matchId: "m10", side: "company", name: "Omar Haddad", daysAgo: 19 },
+    { matchId: "m10", side: "researcher", name: "Dr. Hannah Okafor", daysAgo: 19 },
+  ],
+  dataDetails: {
+    matchId: "m10",
+    what: "2,400 signed vendor and customer contracts with their amendments, 2019–2026",
+    format: "PDF and DOCX, about 30% scanned",
+    size: "About 9 GB",
+    access: "A read-only bucket in our cloud account; nothing leaves it",
+  },
+  scope: {
+    id: "scope-m10",
+    matchId: "m10",
+    daysAgo: 16,
+    approach:
+      "Fine-tune an extraction model on the lab's labeled contracts, then adapt it to Clause's documents, with each answer carrying a confidence score so low-confidence ones go to review.",
+    timeline: "10-week pilot",
+    team: "1 PhD student and 15% PI time",
+    engagement: "Pilot Project · $25k",
+    data: "2,400 contracts in Clause's cloud; the lab works inside it",
+    ipTerms: "The lab may publish after a 30-day company review; the company owns models trained on its data.",
+  },
+  projectStartedDaysAgo: 14,
+  milestones: [
+    {
+      title: "Kickoff and data access",
+      due: "Week 1",
+      deliverable: "Access set up and 200 contracts labeled for testing",
+      deliveredDaysAgo: 8,
+      confirmedDaysAgo: 7,
+      note: "Workspace ready; test set of 200 contracts labeled.",
+    },
+    {
+      title: "Extraction baseline",
+      due: "Week 2",
+      deliverable: "Recall on the test set, with an error analysis",
+      deliveredDaysAgo: 1,
+      confirmedDaysAgo: null,
+      note: "Baseline report: 91% of obligations found; most misses are in amendments.",
+    },
+    {
+      title: "Confidence flags",
+      due: "Week 6",
+      deliverable: "Low-confidence answers flagged for review",
+      deliveredDaysAgo: null,
+      confirmedDaysAgo: null,
+      note: "",
+    },
+    {
+      title: "Final model and handoff",
+      due: "Week 10",
+      deliverable: "Model, short report and a handoff session",
+      deliveredDaysAgo: null,
+      confirmedDaysAgo: null,
+      note: "",
+    },
+  ],
+};

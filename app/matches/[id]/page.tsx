@@ -151,9 +151,10 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
           </Link>
         }
       >
-        {match.status === "scoping" && (
+        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
           <NdaCard
             matchId={match.id}
+            status={match.status}
             viewer="company"
             identity={identity}
             viewerName={company?.contact ?? ""}
@@ -247,9 +248,10 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         }}
         summary={<ChallengeSummary challenge={challenge} company={company} score={match.score} />}
       >
-        {match.status === "scoping" && (
+        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
           <NdaCard
             matchId={match.id}
+            status={match.status}
             viewer="researcher"
             identity={identity}
             viewerName={lab.lead}

@@ -4,7 +4,7 @@ import { isDemo } from "@/lib/role";
 
 // Demo mode (build plan #4). While the rx-demo cookie is on:
 // - new rows are tagged source = 'demo';
-// - the first change to an existing match, invite, lab or company profile saves its old values
+// - the first change to an existing match, invite, milestone, lab or company profile saves its old values
 //   in demo_undo.
 // resetDemo() then deletes the demo rows and restores the saved values, so real activity on
 // the same database is left alone (except a row both a tester and the demo changed).
@@ -28,6 +28,9 @@ const snapshots = {
   company: `SELECT 'company', id, jsonb_build_object('about', about, 'website', website, 'stage', stage, 'size', size,
               'location', location, 'data_sharing', data_sharing, 'budget', budget, 'engagement_types', engagement_types)
             FROM companies WHERE id = $1`,
+  milestone: `SELECT 'milestone', id, jsonb_build_object('delivered_at', delivered_at, 'note', note,
+                'change_request', change_request, 'confirmed_at', confirmed_at)
+              FROM milestones WHERE id = $1`,
 };
 
 // Call before changing an existing row. Keeps the first snapshot, so a reset goes all the way back.
@@ -59,6 +62,10 @@ export async function resetDemoData() {
         data_sharing = u.prev->>'data_sharing', budget = u.prev->>'budget',
         engagement_types = ARRAY(SELECT jsonb_array_elements_text(u.prev->'engagement_types'))
       FROM demo_undo u WHERE u.kind = 'company' AND u.row_id = c.id`);
+    await client.query(`UPDATE milestones x SET delivered_at = (u.prev->>'delivered_at')::timestamptz,
+        note = u.prev->>'note', change_request = u.prev->>'change_request',
+        confirmed_at = (u.prev->>'confirmed_at')::timestamptz
+      FROM demo_undo u WHERE u.kind = 'milestone' AND u.row_id = x.id`);
     await client.query(`DELETE FROM messages WHERE source = 'demo'`);
     await client.query(`DELETE FROM call_outcomes WHERE source = 'demo'`);
     await client.query(`DELETE FROM nda_signatures WHERE source = 'demo'`);

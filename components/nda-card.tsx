@@ -7,10 +7,11 @@ import { RoleChangedNotice } from "@/components/auto-refresh";
 import { inputClass } from "@/components/form";
 import type { Role } from "@/lib/demo-data";
 import { formatDay } from "@/lib/format";
-import { dataFields, ndaSigned, ndaTerms, type DataDetails, type Signatures } from "@/lib/nda";
+import { canShareData, dataFields, ndaSigned, ndaTerms, type DataDetails, type Signatures } from "@/lib/nda";
 
 type Props = {
   matchId: string;
+  status: string;
   viewer: Role;
   identity: string;
   viewerName: string; // prefilled signer name
@@ -21,7 +22,7 @@ type Props = {
 
 // Scoping, step one (build plan #16 part B): both sides sign the mutual NDA, then the company
 // shares data details that only this lab sees.
-export function NdaCard({ matchId, viewer, identity, viewerName, counterpart, signatures, data }: Props) {
+export function NdaCard({ matchId, status, viewer, identity, viewerName, counterpart, signatures, data }: Props) {
   const [signed, addSignature] = useOptimistic(signatures, (current: Signatures, name: string) => ({
     ...current,
     [viewer]: { name, signedAt: new Date().toISOString() },
@@ -141,7 +142,7 @@ export function NdaCard({ matchId, viewer, identity, viewerName, counterpart, si
             <Lock className="mt-0.5 size-4 shrink-0" />
             Unlocks once you both sign the NDA. Only this lab will see it.
           </p>
-        ) : viewer === "company" ? (
+        ) : viewer === "company" && canShareData(status, signed) ? (
           <form
             className="mt-3 flex flex-col gap-3"
             onSubmit={(e) => {
@@ -192,7 +193,9 @@ export function NdaCard({ matchId, viewer, identity, viewerName, counterpart, si
               ))}
           </dl>
         ) : (
-          <p className="mt-2 text-sm text-zinc-500">{counterpart} hasn&apos;t shared data details yet.</p>
+          <p className="mt-2 text-sm text-zinc-500">
+            {viewer === "company" ? "No data details were shared." : `${counterpart} hasn't shared data details yet.`}
+          </p>
         )}
       </section>
     </>

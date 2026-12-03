@@ -808,6 +808,7 @@ export async function markMilestoneDelivered(
   await inTransaction(async (client) => {
     const m = await lockMilestone(client, "researcher", matchId, milestoneId);
     if (m.delivered) return;
+    await rememberForDemo(client, "milestone", milestoneId);
     await client.query(`UPDATE milestones SET delivered_at = now(), note = $2 WHERE id = $1`, [
       milestoneId,
       cleanText(note),
@@ -833,6 +834,7 @@ export async function reviewMilestone(
   await inTransaction(async (client) => {
     const m = await lockMilestone(client, "company", matchId, milestoneId);
     if (!m.delivered || m.confirmed) return;
+    await rememberForDemo(client, "milestone", milestoneId);
     if (!decision.confirm) {
       await client.query(`UPDATE milestones SET delivered_at = NULL, change_request = $2 WHERE id = $1`, [
         milestoneId,

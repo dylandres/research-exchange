@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS demo_undo (
   PRIMARY KEY (kind, row_id)
 );
 ALTER TABLE demo_undo DROP CONSTRAINT IF EXISTS demo_undo_kind_check;
-ALTER TABLE demo_undo ADD CONSTRAINT demo_undo_kind_check CHECK (kind IN ('match', 'invite', 'lab', 'company'));
+ALTER TABLE demo_undo ADD CONSTRAINT demo_undo_kind_check CHECK (kind IN ('match', 'invite', 'lab', 'company', 'milestone'));
 
 -- Dec 3: company profile (build plan #9b). Filled for the seed companies by db-setup when empty.
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS about text NOT NULL DEFAULT '';

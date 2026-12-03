@@ -15,6 +15,9 @@ describe("NDA", () => {
     expect(canShareData("scoping", { company: sig, researcher: sig })).toBe(true);
     expect(canShareData("scoping", { company: sig })).toBe(false);
     expect(canShareData("closed", { company: sig, researcher: sig })).toBe(false);
+    // Changed Dec 3 (#16 part D): data details stay editable while the project runs, not after.
+    expect(canShareData("project", { company: sig, researcher: sig })).toBe(true);
+    expect(canShareData("completed", { company: sig, researcher: sig })).toBe(false);
   });
 
   it("has the template's terms and a chat message", () => {

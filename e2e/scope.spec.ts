@@ -108,9 +108,11 @@ test("send, comment, revise, and both accept: the match becomes a project", asyn
   await expect(page.getByRole("listitem").filter({ hasText: "Applied AI Lab" })).toContainText("Project");
 
   expect(await db.sql(`SELECT status FROM matches WHERE id = 'm1'`)).toEqual([{ status: "project" }]);
+  // Scoped to m1 since the seed has an accepted scope too (m10, Dec 3).
   expect(
     await db.sql(
-      `SELECT s.version, a.side FROM scope_acceptances a JOIN scopes s ON s.id = a.scope_id ORDER BY a.side`,
+      `SELECT s.version, a.side FROM scope_acceptances a JOIN scopes s ON s.id = a.scope_id
+       WHERE s.match_id = 'm1' ORDER BY a.side`,
     ),
   ).toEqual([
     { version: 2, side: "company" },
