@@ -28,6 +28,17 @@ test("leaves the seed data out", async ({ page }) => {
   await openMetrics(page);
   await expect(row(page, "Labs that said yes")).toContainText("0 of 0");
   await expect(row(page, "Intake completion")).toContainText("No data");
+  // The seed project (m10, Dec 3) isn't counted either.
+  await expect(row(page, "Scoping that becomes a project")).toContainText("0 of 0");
+  await expect(row(page, "Projects completed")).toContainText("0 of 0");
+});
+
+test("counts live matches that reach scoping, a project and completion", async ({ page, db }) => {
+  await db.sql(`UPDATE matches SET source = 'live', status = 'scoping' WHERE id = 'm1'`);
+  await db.sql(`UPDATE matches SET source = 'live', status = 'completed', project_started_at = now() WHERE id = 'm2'`);
+  await openMetrics(page);
+  await expect(row(page, "Scoping that becomes a project")).toContainText("1 of 2");
+  await expect(row(page, "Projects completed")).toContainText("1 of 1");
 });
 
 test("counts a live intake from start to submit, once per visit", async ({ page, db }) => {

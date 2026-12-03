@@ -12,6 +12,9 @@ export type FunnelCounts = {
   invitesAccepted: number;
   callsAnswered: number; // "how did the call go?" answers
   callsContinued: number;
+  scopingReached: number; // matches that got to scoping or beyond (build plan #16)
+  projectsStarted: number;
+  projectsCompleted: number;
 };
 
 export type Threshold = { min: number; breaksBelow?: number };
@@ -59,6 +62,8 @@ export function buildMetrics(c: FunnelCounts): Metric[] {
     },
     { label: "Intro-call invites accepted", numerator: c.invitesAccepted, denominator: c.invitesSent },
     { label: "Calls that continue to scoping", numerator: c.callsContinued, denominator: c.callsAnswered },
+    { label: "Scoping that becomes a project", numerator: c.projectsStarted, denominator: c.scopingReached },
+    { label: "Projects completed", numerator: c.projectsCompleted, denominator: c.projectsStarted },
   ];
   return rows.map((row) => {
     const value = rate(row.numerator, row.denominator);

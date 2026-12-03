@@ -333,7 +333,11 @@ export async function getFunnelCounts(): Promise<FunnelCounts> {
        (SELECT count(*) FROM intro_invites WHERE source = 'live')::int AS "invitesSent",
        (SELECT count(*) FROM intro_invites WHERE source = 'live' AND status = 'accepted')::int AS "invitesAccepted",
        (SELECT count(*) FROM call_outcomes WHERE source = 'live')::int AS "callsAnswered",
-       (SELECT count(*) FROM call_outcomes WHERE source = 'live' AND choice = 'continue')::int AS "callsContinued"`,
+       (SELECT count(*) FROM call_outcomes WHERE source = 'live' AND choice = 'continue')::int AS "callsContinued",
+       (SELECT count(*) FROM matches WHERE source = 'live'
+         AND status IN ('scoping', 'project', 'completed'))::int AS "scopingReached",
+       (SELECT count(*) FROM matches WHERE source = 'live' AND project_started_at IS NOT NULL)::int AS "projectsStarted",
+       (SELECT count(*) FROM matches WHERE source = 'live' AND status = 'completed')::int AS "projectsCompleted"`,
   );
   return row;
 }
