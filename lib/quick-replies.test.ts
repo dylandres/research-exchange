@@ -56,3 +56,20 @@ describe("quick replies", () => {
     );
   });
 });
+
+// New Dec 3 (build plan #16 part A): once the call has happened, both sides get a follow-up.
+describe("quick replies after the call", () => {
+  it("offers a follow-up instead of call planning", () => {
+    const invite = { when, status: "accepted" } as const;
+    const forCompany = quickReplies({ ...company, invite, callDone: true });
+    expect(forCompany.map((r) => r.label)).toEqual([
+      "Follow up on the call",
+      "Ask about approach",
+      "Explain data access",
+    ]);
+    expect(forCompany[0].text).toMatch(/^Thanks for the call, Dr\. Morgan\./);
+    const forLab = quickReplies({ ...lab, invite, callDone: true });
+    expect(forLab.map((r) => r.label)).toContain("Follow up on the call");
+    expect(forLab.map((r) => r.label)).not.toContain("Prepare for the call");
+  });
+});

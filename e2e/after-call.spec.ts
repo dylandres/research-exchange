@@ -35,6 +35,9 @@ test("both sides continue and the match moves to scoping", async ({ page, browse
   await afterCall(page).getByRole("button", { name: "Continue to scoping" }).click();
   await expect(afterCall(page).getByRole("status")).toHaveText("You chose to continue. Waiting for Dr. Morgan.");
   await expect(page.getByText("Thanks for the call. I'd like to continue to scoping.")).toBeVisible();
+  // The quick replies now follow up on the call.
+  await expect(page.getByRole("button", { name: "Follow up on the call" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share a call agenda" })).toHaveCount(0);
 
   const lab = await browser.newContext();
   const labPage = await lab.newPage();

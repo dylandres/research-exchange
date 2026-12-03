@@ -90,11 +90,14 @@ export function MatchDetails({
   const isCompany = viewer === "company";
   const step = invited ? Math.max(currentStep(status), 2) : currentStep(status);
   const turn = callTurn(status, invited?.status);
+  // The intro call has happened: ask how it went, then scoping or closed (build plan #16 part A).
+  const afterCall = status === "scoping" || status === "closed" || (status === "intro_scheduled" && callEnded);
   const replies = quickReplies({
     ...replyContext,
     viewer,
     to: counterpart.shortName,
     invite: invited && { when: `${invited.day}, ${invited.time}`, status: invited.status },
+    callDone: afterCall,
   });
   const draftRef = useRef<HTMLTextAreaElement>(null);
 
@@ -141,7 +144,6 @@ export function MatchDetails({
     });
   };
   const other: Role = isCompany ? "researcher" : "company";
-  const afterCall = status === "scoping" || status === "closed" || (status === "intro_scheduled" && callEnded);
   // Who closed the match and why, from the "not a fit" answer.
   const closedBy = (["company", "researcher"] as const).find((side) => outcomes[side]?.choice === "not_fit");
 

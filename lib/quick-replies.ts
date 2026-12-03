@@ -11,6 +11,7 @@ export type ReplyContext = {
   constraints: string[]; // what the company said about the data and the project
   relevantWork: string[]; // the lab's (used when the lab writes)
   invite: { when: string; status: CallStatus } | null; // the latest intro-call invite
+  callDone?: boolean; // the intro call has happened (build plan #16 part A)
 };
 
 // `pickTime` asks the page to open the intro-call time picker as well.
@@ -23,8 +24,12 @@ export function quickReplies(ctx: ReplyContext): QuickReply[] {
   const quoted = `"${challengeTitle.replace(/\?$/, "")}"`;
 
   if (ctx.viewer === "company") {
-    const call: QuickReply =
-      invite?.status === "accepted"
+    const call: QuickReply = ctx.callDone
+      ? {
+          label: "Follow up on the call",
+          text: `Thanks for the call, ${to}. To get to a scope, could you send a short outline of your approach and the first milestones?`,
+        }
+      : invite?.status === "accepted"
         ? {
             label: "Share a call agenda",
             text: `Looking forward to our call on ${invite.when}, ${to}. I'd suggest we cover where we are today, how your lab would approach it, and what data access would look like.`,
@@ -54,8 +59,12 @@ export function quickReplies(ctx: ReplyContext): QuickReply[] {
     ];
   }
 
-  const call: QuickReply =
-    invite?.status === "accepted"
+  const call: QuickReply = ctx.callDone
+    ? {
+        label: "Follow up on the call",
+        text: `Thanks for the call, ${to}. I'll draft a short outline of our approach and the first milestones. Which data would we start with?`,
+      }
+    : invite?.status === "accepted"
       ? {
           label: "Prepare for the call",
           text: `Looking forward to our call on ${invite.when}, ${to}. Before then, could you send any example cases or metrics you'd like us to look at?`,
