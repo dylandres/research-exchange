@@ -24,8 +24,9 @@ export function BrowseChallenges({ labId, labAreas, recommendations, children }:
   const [, startTransition] = useTransition();
   const [filter, setFilter] = useState<string | null>(null);
 
-  const all = [...recommendations, ...sent.filter((s) => !recommendations.some((r) => r.match.id === s.match.id))]
-    .sort((a, b) => b.match.score - a.match.score);
+  const all = [...recommendations, ...sent.filter((s) => !recommendations.some((r) => r.match.id === s.match.id))].sort(
+    (a, b) => b.match.score - a.match.score,
+  );
   const types = [...new Set(all.map((r) => r.challenge.engagementType))].sort();
   const shown = filter ? all.filter((r) => r.challenge.engagementType === filter) : all;
   const unanswered = recommendations.filter((r) => !sent.some((s) => s.match.id === r.match.id)).length;
@@ -40,8 +41,7 @@ export function BrowseChallenges({ labId, labAreas, recommendations, children }:
           </span>
         </div>
         <p className="mt-1 text-sm text-zinc-500">
-          We matched these companies&apos; challenges to your lab&apos;s research areas (
-          {labAreas.join(", ")}).{" "}
+          We matched these companies&apos; challenges to your lab&apos;s research areas ({labAreas.join(", ")}).{" "}
           <Link href={`/labs/${labId}`} className="font-medium text-brand hover:underline">
             Edit your lab profile
           </Link>{" "}
@@ -57,7 +57,9 @@ export function BrowseChallenges({ labId, labAreas, recommendations, children }:
                 aria-pressed={filter === type}
                 onClick={() => setFilter(type)}
                 className={`rounded-full border px-3 py-1 text-sm ${
-                  filter === type ? "border-brand bg-brand-50 text-brand" : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                  filter === type
+                    ? "border-brand bg-brand-50 text-brand"
+                    : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                 }`}
               >
                 {type ?? "All"}
@@ -68,8 +70,7 @@ export function BrowseChallenges({ labId, labAreas, recommendations, children }:
 
         {shown.length === 0 ? (
           <div className="mt-5 rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
-            No new challenges right now. We&apos;ll match you when a company&apos;s challenge fits your
-            lab.
+            No new challenges right now. We&apos;ll match you when a company&apos;s challenge fits your lab.
           </div>
         ) : (
           <ul className="mt-5 flex flex-col gap-3">
@@ -120,8 +121,14 @@ function ChallengeCard({
           </span>
         </div>
         <p className="mt-0.5 text-sm text-zinc-500">
-          <span className="font-medium text-zinc-700">{company.name}</span> · {company.contact},{" "}
-          {company.team} · {challenge.engagementType}
+          <Link
+            href={`/companies/${company.id}`}
+            title="View company profile"
+            className="font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-brand hover:decoration-brand"
+          >
+            {company.name}
+          </Link>{" "}
+          · {company.contact}, {company.team} · {challenge.engagementType}
         </p>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
           {challenge.details.map((detail, i) => (
@@ -136,7 +143,9 @@ function ChallengeCard({
             <span
               key={tag}
               className={`rounded-full border px-2.5 py-0.5 text-xs ${
-                labAreas.includes(tag) ? "border-brand bg-brand-50 text-brand" : "border-transparent bg-zinc-100 text-zinc-700"
+                labAreas.includes(tag)
+                  ? "border-brand bg-brand-50 text-brand"
+                  : "border-transparent bg-zinc-100 text-zinc-700"
               }`}
             >
               {tag}

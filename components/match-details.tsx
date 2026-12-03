@@ -7,6 +7,7 @@ import { respondToInvite, sendIntroInvite, sendMessage } from "@/app/actions";
 import type { MatchStatus, Role } from "@/lib/demo-data";
 import { callTurn, currentStep, inviteReply, isConversationOpen, pipelineSteps, type CallStatus } from "@/lib/pipeline";
 import { RoleChangedNotice } from "@/components/auto-refresh";
+import { quickReplies, type ReplyContext } from "@/lib/quick-replies";
 import { StepList } from "@/components/collaboration-steps";
 
 export type ChatMessage = { id: string; from: Role; body: string; date?: string; time: string };
@@ -24,14 +25,11 @@ type Props = {
   slots: Slot[]; // times the company can offer (unused for the researcher)
   invite: Invite | null; // the latest invite sent, if any, and the lab's answer
   // Server-rendered pieces: the top card's content, links beside it, and cards below it.
+  // What the quick replies need to write a real draft (lib/quick-replies.ts).
+  replyContext: Omit<ReplyContext, "viewer" | "to" | "invite">;
   summary: ReactNode;
   links?: ReactNode;
   children?: ReactNode;
-};
-
-const quickReplies: Record<Role, string[]> = {
-  company: ["Propose an intro call", "Ask about approach", "Explain data access"],
-  researcher: ["Share relevant work", "Ask about the data", "Confirm the intro call"],
 };
 
 export function MatchDetails({
@@ -43,6 +41,7 @@ export function MatchDetails({
   messages,
   slots,
   invite,
+  replyContext,
   summary,
   links,
   children,
@@ -65,6 +64,13 @@ export function MatchDetails({
   const isCompany = viewer === "company";
   const step = invited ? Math.max(currentStep(status), 2) : currentStep(status);
   const turn = callTurn(status, invited?.status);
+  const replies = quickReplies({
+    ...replyContext,
+    viewer,
+    to: counterpart.shortName,
+    invite: invited && { when: `${invited.day}, ${invited.time}`, status: invited.status },
+  });
+  const draftRef = useRef<HTMLTextAreaElement>(null);
 
   const send = (body: string) => {
     const text = body.trim();
@@ -212,14 +218,18 @@ export function MatchDetails({
               }}
             >
               <div className="flex flex-wrap gap-2">
-                {quickReplies[viewer].map((reply) => (
+                {replies.map((reply) => (
                   <button
-                    key={reply}
+                    key={reply.label}
                     type="button"
-                    onClick={() => setDraft(reply)}
+                    onClick={() => {
+                      setDraft(reply.text);
+                      draftRef.current?.focus();
+                      if (reply.pickTime) slotsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
                     className="rounded-full border border-zinc-200 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-50"
                   >
-                    {reply}
+                    {reply.label}
                   </button>
                 ))}
               </div>
@@ -227,7 +237,8 @@ export function MatchDetails({
                 <label className="flex-1">
                   <span className="sr-only">Message</span>
                   <textarea
-                    rows={2}
+                    ref={draftRef}
+                    rows={3}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {

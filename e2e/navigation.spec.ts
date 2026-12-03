@@ -41,7 +41,8 @@ test.describe("sidebar", () => {
   test("company sees New Challenge and My Challenges, with labs waiting on a reply", async ({ page }) => {
     await page.goto("/challenges/new");
     const nav = page.getByRole("navigation");
-    await expect(nav.getByRole("link")).toHaveText(["New Challenge", /^My Challenges/]);
+    // Changed Dec 3 (#9b): companies also get a Company Profile link.
+    await expect(nav.getByRole("link")).toHaveText(["New Challenge", /^My Challenges/, "Company Profile"]);
     await expect(nav.getByRole("link", { name: "New Challenge" })).toHaveAttribute("aria-current", "page");
     // Seed: one lab (Dr. Morgan) said yes and is waiting.
     await expect(navBadge(page, "My Challenges")).toHaveText("1");
@@ -68,7 +69,8 @@ test.describe("sidebar", () => {
       await page.goto("/");
       await expect(page.getByRole("navigation").getByRole("link").first()).toBeVisible();
       await expect(page.locator('[title="Not built yet"]')).toHaveCount(0);
-      for (const label of ["Dashboard", "Messages", "Projects", "Settings", "Company Profile"]) {
+      // Changed Dec 3: "Company Profile" is built now (#9b), so it left this list.
+      for (const label of ["Dashboard", "Messages", "Projects", "Settings"]) {
         await expect(page.getByRole("navigation").getByText(label, { exact: true })).toHaveCount(0);
       }
       await expect(page.getByPlaceholder(/Search/)).toHaveCount(0);
@@ -84,6 +86,7 @@ test.describe("Header at projector size (1280×720)", () => {
     ["company", "/matches"],
     ["company", "/matches/m1"],
     ["company", "/labs/ct-applied-ai"],
+    ["company", "/companies/meridian"],
     ["researcher", "/challenges"],
     ["researcher", "/matches"],
     ["researcher", "/matches/m1"],

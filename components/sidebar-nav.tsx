@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FilePlus2, FlaskConical, Inbox, ListChecks, MessagesSquare, type LucideIcon } from "lucide-react";
+import { Building2, FilePlus2, FlaskConical, Inbox, ListChecks, MessagesSquare, type LucideIcon } from "lucide-react";
 import type { Role } from "@/lib/demo-data";
 
 type NavItem = { label: string; icon: LucideIcon; href: string; badge?: number };
@@ -10,22 +10,23 @@ type NavItem = { label: string; icon: LucideIcon; href: string; badge?: number }
 type Badges = { main: number; conversations: number };
 
 // Only built screens are listed. Badges count what needs the user (see getBadgeCounts).
-function navItems(role: Role, { main, conversations }: Badges, labId: string): NavItem[] {
+function navItems(role: Role, { main, conversations }: Badges, accountId: string): NavItem[] {
   return role === "company"
     ? [
         { label: "New Challenge", icon: FilePlus2, href: "/challenges/new" },
         { label: "My Challenges", icon: ListChecks, href: "/matches", badge: main },
+        { label: "Company Profile", icon: Building2, href: `/companies/${accountId}` },
       ]
     : [
         { label: "New Matches", icon: Inbox, href: "/challenges", badge: main },
         { label: "Conversations", icon: MessagesSquare, href: "/matches", badge: conversations },
-        { label: "Lab Profile", icon: FlaskConical, href: `/labs/${labId}` },
+        { label: "Lab Profile", icon: FlaskConical, href: `/labs/${accountId}` },
       ];
 }
 
-export function SidebarNav({ role, badges, labId }: { role: Role; badges: Badges; labId: string }) {
+export function SidebarNav({ role, badges, accountId }: { role: Role; badges: Badges; accountId: string }) {
   const pathname = usePathname();
-  const items = navItems(role, badges, labId);
+  const items = navItems(role, badges, accountId);
   // The most specific matching link is active (so /challenges/new isn't also /challenges).
   const active = items
     .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
@@ -44,9 +45,7 @@ export function SidebarNav({ role, badges, labId }: { role: Role; badges: Badges
         >
           <Icon className="size-4 shrink-0" />
           <span className="flex-1">{label}</span>
-          {badge ? (
-            <span className="rounded-full bg-brand px-1.5 text-xs font-medium text-white">{badge}</span>
-          ) : null}
+          {badge ? <span className="rounded-full bg-brand px-1.5 text-xs font-medium text-white">{badge}</span> : null}
         </Link>
       ))}
     </nav>

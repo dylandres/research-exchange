@@ -4,7 +4,15 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Check, FlaskConical } from "lucide-react";
 import { MatchDetails, type ChatMessage, type Invite, type Slot } from "@/components/match-details";
 import { PageHeader } from "@/components/page-header";
-import { getCompanyMatch, getIntroCallSlots, getLab, getLabMatch, getLatestInvite, getMessages } from "@/lib/data";
+import {
+  getChallenge,
+  getCompanyMatch,
+  getIntroCallSlots,
+  getLab,
+  getLabMatch,
+  getLatestInvite,
+  getMessages,
+} from "@/lib/data";
 import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
 import { formatDay, formatTime } from "@/lib/format";
 import { getIdentity, getRole } from "@/lib/role";
@@ -75,8 +83,9 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
   const match = await getCompanyMatch(id);
   if (!match) notFound();
 
-  const [lab, messages, slots, invite] = await Promise.all([
+  const [lab, challenge, messages, slots, invite] = await Promise.all([
     getLab(match.labId),
+    getChallenge(match.challengeId),
     getMessages(match.id),
     getIntroCallSlots(),
     getLatestInvite(match.id),
@@ -100,6 +109,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
         messages={toChat(messages)}
         slots={slots.map(toSlot)}
         invite={toInvite(invite)}
+        replyContext={{ challengeTitle: challenge.title, constraints: challenge.constraints, relevantWork: [] }}
         summary={<LabSummary lab={lab} score={match.score} />}
         links={
           <Link
@@ -121,7 +131,11 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
   if (!found) notFound();
   const { match, challenge, company } = found;
 
-  const [messages, invite] = await Promise.all([getMessages(match.id), getLatestInvite(match.id)]);
+  const [messages, invite, lab] = await Promise.all([
+    getMessages(match.id),
+    getLatestInvite(match.id),
+    getLab(match.labId),
+  ]);
 
   return (
     <>
@@ -141,6 +155,19 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         messages={toChat(messages)}
         slots={[]}
         invite={toInvite(invite)}
+        links={
+          <Link
+            href={`/companies/${company.id}`}
+            className="flex items-center justify-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+          >
+            View Company Profile
+          </Link>
+        }
+        replyContext={{
+          challengeTitle: challenge.title,
+          constraints: challenge.constraints,
+          relevantWork: lab.relevantWork,
+        }}
         summary={<ChallengeSummary challenge={challenge} company={company} score={match.score} />}
       >
         <ChallengeDetails challenge={challenge} match={match} />

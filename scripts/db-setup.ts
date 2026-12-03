@@ -8,13 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import {
-  challenges,
-  companies,
-  labs,
-  matches,
-  messages,
-} from "../lib/demo-data.ts";
+import { challenges, companies, companyProfiles, labs, matches, messages } from "../lib/demo-data.ts";
 
 const reset = process.argv.includes("--reset");
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
@@ -31,9 +25,7 @@ try {
   await client.query(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"));
 
   if (reset) {
-    await client.query(
-      "TRUNCATE intro_invites, messages, matches, challenges, labs, companies, intro_call_slots",
-    );
+    await client.query("TRUNCATE intro_invites, messages, matches, challenges, labs, companies, intro_call_slots");
   }
 
   const insert = (table: string, row: Record<string, unknown>) => {
@@ -48,6 +40,25 @@ try {
 
   for (const c of companies) {
     await insert("companies", c);
+    // Fill the profile only if it's empty, so edits made in the app are kept.
+    const p = companyProfiles[c.id];
+    await client.query(
+      `UPDATE companies SET about = $2, website = $3, stage = $4, size = $5, location = $6,
+         data_sharing = $7, budget = $8, engagement_types = $9, past_collaborations = $10
+       WHERE id = $1 AND about = ''`,
+      [
+        c.id,
+        p.about,
+        p.website,
+        p.stage,
+        p.size,
+        p.location,
+        p.dataSharing,
+        p.budget,
+        p.engagementTypes,
+        p.pastCollaborations,
+      ],
+    );
   }
   for (const l of labs) {
     await insert("labs", {

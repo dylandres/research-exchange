@@ -4,7 +4,8 @@ import { isDemo } from "@/lib/role";
 
 // Demo mode (build plan #4). While the rx-demo cookie is on:
 // - new rows are tagged source = 'demo';
-// - the first change to an existing match, invite or lab saves its old values in demo_undo.
+// - the first change to an existing match, invite, lab or company profile saves its old values
+//   in demo_undo.
 // resetDemo() then deletes the demo rows and restores the saved values, so real activity on
 // the same database is left alone (except a row both a tester and the demo changed).
 
@@ -22,6 +23,9 @@ const snapshots = {
   lab: `SELECT 'lab', id, jsonb_build_object('focus', focus, 'areas', areas, 'capacity', capacity,
           'engagement_types', engagement_types)
         FROM labs WHERE id = $1`,
+  company: `SELECT 'company', id, jsonb_build_object('about', about, 'website', website, 'stage', stage, 'size', size,
+              'location', location, 'data_sharing', data_sharing, 'budget', budget, 'engagement_types', engagement_types)
+            FROM companies WHERE id = $1`,
 };
 
 // Call before changing an existing row. Keeps the first snapshot, so a reset goes all the way back.
@@ -45,6 +49,11 @@ export async function resetDemoData() {
         capacity = u.prev->>'capacity',
         engagement_types = ARRAY(SELECT jsonb_array_elements_text(u.prev->'engagement_types'))
       FROM demo_undo u WHERE u.kind = 'lab' AND u.row_id = l.id`);
+    await client.query(`UPDATE companies c SET about = u.prev->>'about', website = u.prev->>'website',
+        stage = u.prev->>'stage', size = u.prev->>'size', location = u.prev->>'location',
+        data_sharing = u.prev->>'data_sharing', budget = u.prev->>'budget',
+        engagement_types = ARRAY(SELECT jsonb_array_elements_text(u.prev->'engagement_types'))
+      FROM demo_undo u WHERE u.kind = 'company' AND u.row_id = c.id`);
     await client.query(`DELETE FROM messages WHERE source = 'demo'`);
     await client.query(`DELETE FROM intro_invites WHERE source = 'demo'`);
     // Deleting a demo challenge also deletes its matches, messages and invites (ON DELETE CASCADE).

@@ -92,8 +92,21 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live
 ALTER TABLE intro_invites ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live';
 
 CREATE TABLE IF NOT EXISTS demo_undo (
-  kind   text NOT NULL CHECK (kind IN ('match', 'invite', 'lab')),
+  kind   text NOT NULL,
   row_id text NOT NULL,
   prev   jsonb NOT NULL,
   PRIMARY KEY (kind, row_id)
 );
+ALTER TABLE demo_undo DROP CONSTRAINT IF EXISTS demo_undo_kind_check;
+ALTER TABLE demo_undo ADD CONSTRAINT demo_undo_kind_check CHECK (kind IN ('match', 'invite', 'lab', 'company'));
+
+-- Dec 3: company profile (build plan #9b). Filled for the seed companies by db-setup when empty.
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS about text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS website text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS stage text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS size text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS location text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS data_sharing text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS budget text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS engagement_types text[] NOT NULL DEFAULT '{}';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS past_collaborations text[] NOT NULL DEFAULT '{}';

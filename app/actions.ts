@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { pool } from "@/lib/db";
-import type { Lab, MatchStatus, Role } from "@/lib/demo-data";
+import { companyStages, engagementTypes, type Lab, type MatchStatus, type Role } from "@/lib/demo-data";
 import { formatSlot } from "@/lib/format";
 import { cleanText, matchLabs, toLines } from "@/lib/matching";
 import { callTurn, inviteReply, isConversationOpen, type CallStatus } from "@/lib/pipeline";
@@ -276,5 +276,42 @@ export async function updateLabProfile(input: {
     cleanText(input.capacity),
     engagementTypes,
   ]);
+  refresh();
+}
+
+// The company edits its own profile, which labs see before saying yes (build plan #9b).
+export async function updateCompanyProfile(input: {
+  about: string;
+  website: string;
+  stage: string;
+  size: string;
+  location: string;
+  dataSharing: string;
+  budget: string;
+  engagementTypes: string[];
+}) {
+  if ((await getRole()) !== "company") throw new Error("Only the company can edit its profile.");
+  const about = cleanText(input.about);
+  if (!about) throw new Error("Say what the company does.");
+  const stage = companyStages.includes(input.stage) ? input.stage : "";
+  const types = input.engagementTypes.filter((t) => engagementTypes.includes(t));
+  const companyId = await getCompanyId();
+  await rememberForDemo(pool, "company", companyId);
+  await pool.query(
+    `UPDATE companies SET about = $2, website = $3, stage = $4, size = $5, location = $6,
+       data_sharing = $7, budget = $8, engagement_types = $9
+     WHERE id = $1`,
+    [
+      companyId,
+      about,
+      cleanText(input.website),
+      stage,
+      cleanText(input.size),
+      cleanText(input.location),
+      cleanText(input.dataSharing),
+      cleanText(input.budget),
+      types,
+    ],
+  );
   refresh();
 }

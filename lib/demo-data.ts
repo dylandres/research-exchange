@@ -80,12 +80,7 @@ export const researchAreas = [
   "Materials Science",
 ];
 
-export const engagementTypes = [
-  "Sponsored Research",
-  "Pilot Project",
-  "Consulting",
-  "Student Placement",
-];
+export const engagementTypes = ["Sponsored Research", "Pilot Project", "Consulting", "Student Placement"];
 
 export const companies: Company[] = [
   {
@@ -113,6 +108,59 @@ export const companies: Company[] = [
     color: "bg-violet-700",
   },
 ];
+
+// What a company tells labs about itself (build plan #9b). Fictional, like the companies.
+export type CompanyProfile = {
+  about: string;
+  website: string;
+  stage: string;
+  size: string;
+  location: string;
+  dataSharing: string;
+  budget: string;
+  engagementTypes: string[];
+  pastCollaborations: string[];
+};
+
+export const companyStages = ["Pre-seed", "Seed", "Series A", "Series B or later", "Established company", "Nonprofit"];
+
+export const companyProfiles: Record<string, CompanyProfile> = {
+  meridian: {
+    about: "Meridian Health builds AI tools that help radiology teams triage screening exams faster.",
+    website: "meridian-health.example",
+    stage: "Seed",
+    size: "14 people",
+    location: "New York, NY",
+    dataSharing:
+      "De-identified imaging data after an NDA. The data stays in our cloud, and researchers work in an environment we provide.",
+    budget: "$20k–$50k for a 12-week pilot",
+    engagementTypes: ["Pilot Project", "Sponsored Research"],
+    pastCollaborations: ["A 2025 reader study with two NYC hospital radiology groups."],
+  },
+  harbor: {
+    about:
+      "Harbor Health Network runs primary care clinics in Brooklyn and Queens and builds tools for its care teams.",
+    website: "harborhealth.example",
+    stage: "Nonprofit",
+    size: "1,200 staff",
+    location: "Brooklyn, NY",
+    dataSharing: "De-identified notes under a data use agreement. Patient information never leaves our systems.",
+    budget: "Grant-funded pilots up to $30k",
+    engagementTypes: ["Pilot Project", "Student Placement"],
+    pastCollaborations: [],
+  },
+  northfield: {
+    about: "Northfield Manufacturing makes precision parts and inspects them with cameras on every line.",
+    website: "northfield-mfg.example",
+    stage: "Series A",
+    size: "60 people",
+    location: "Long Island City, NY",
+    dataSharing: "Labeled inspection images under an NDA. IP terms are negotiable.",
+    budget: "$40k–$100k for an 8-month project",
+    engagementTypes: ["Sponsored Research", "Consulting"],
+    pastCollaborations: ["A university capstone team on line-scan calibration (2024)."],
+  },
+};
 
 export const labs: Lab[] = [
   {
@@ -144,9 +192,7 @@ export const labs: Lab[] = [
     focus: "Computer vision for radiology, from model development through clinical validation.",
     capacity: "1 postdoc, starting February 2027",
     engagementTypes: ["Sponsored Research", "Consulting"],
-    relevantWork: [
-      "Multi-site validation of a lung nodule detector across four hospitals (2025)",
-    ],
+    relevantWork: ["Multi-site validation of a lung nodule detector across four hospitals (2025)"],
     dataHandling: "Works with de-identified data under institutional data use agreements.",
     responseTime: "Usually replies within 2 days",
   },
@@ -160,9 +206,7 @@ export const labs: Lab[] = [
     focus: "Deep learning models that stay reliable when real-world data shifts.",
     capacity: "2 PhD students, 10 hours/week each",
     engagementTypes: ["Pilot Project", "Student Placement"],
-    relevantWork: [
-      "Benchmarking distribution shift in clinical imaging models (2024)",
-    ],
+    relevantWork: ["Benchmarking distribution shift in clinical imaging models (2024)"],
     dataHandling: "Prefers synthetic or de-identified data for early pilots.",
     responseTime: "Usually replies within 3 days",
   },
@@ -177,11 +221,7 @@ export const challenges: Challenge[] = [
     goal: ["False positives < 40%", "Sensitivity > 95%"],
     researchAreas: ["Computer Vision", "Medical Imaging"],
     tags: ["Medical Imaging", "Model Interpretability", "Healthcare AI"],
-    constraints: [
-      "12-week pilot",
-      "Data is a de-identified sample of 10k labeled scans",
-      "HIPAA-sensitive context",
-    ],
+    constraints: ["12-week pilot", "Data is a de-identified sample of 10k labeled scans", "HIPAA-sensitive context"],
     duration: "12-week pilot",
     details: ["12-week pilot", "HIPAA-sensitive", "Data stays in company cloud"],
   },
@@ -256,8 +296,7 @@ export const matches: Match[] = [
     labId: "ct-applied-ai",
     score: 78,
     status: "notified",
-    whyMatched:
-      "Robustness to camera and lighting shifts mirrors your work on scanner differences across hospitals.",
+    whyMatched: "Robustness to camera and lighting shifts mirrors your work on scanner differences across hospitals.",
     sharedAreas: ["Robustness"],
   },
 ];
@@ -271,4 +310,3 @@ export const messages: Message[] = [
     sentAt: "2026-11-18T16:12:00-05:00",
   },
 ];
-

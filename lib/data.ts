@@ -3,7 +3,7 @@ import { pool } from "@/lib/db";
 import type { CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { nextSlots } from "@/lib/slots";
-import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
+import type { Challenge, Company, CompanyProfile, Lab, Match, Message } from "@/lib/demo-data";
 
 // Reads for the pages. Every call waits for a request (connection()), so the data is
 // always fresh and never baked into the prerendered shell. Callers must sit in <Suspense>.
@@ -85,6 +85,24 @@ export async function getRecommendations(labId: string) {
 }
 
 // One of the signed-in company's matches, or nothing if the id isn't one of them.
+export type CompanyWithProfile = Company & CompanyProfile;
+
+export async function getCompanyProfile(id: string) {
+  const [company] = await query<CompanyWithProfile>(
+    `SELECT id, name, team, contact, initial, color, about, website, stage, size, location,
+       data_sharing AS "dataSharing", budget, engagement_types AS "engagementTypes",
+       past_collaborations AS "pastCollaborations"
+     FROM companies WHERE id = $1`,
+    [id],
+  );
+  return company;
+}
+
+export async function getChallenge(id: string) {
+  const [challenge] = await query<Challenge>(`SELECT ${challengeColumns} FROM challenges c WHERE c.id = $1`, [id]);
+  return challenge;
+}
+
 export async function getCompanyMatch(matchId: string) {
   const [match] = await query<Match>(
     `SELECT ${matchColumns} FROM matches m JOIN challenges c ON c.id = m.challenge_id

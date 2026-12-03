@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { asRole, expect, test } from "./fixtures";
 import { formatSlot } from "../lib/format.ts";
 import { nextSlots } from "../lib/slots.ts";
 
@@ -23,8 +23,11 @@ test.describe("Match Details (company)", () => {
   });
 
   test("saves chat messages", async ({ page, db }) => {
+    // Changed Dec 3 (#12d): a quick reply fills in a full draft instead of its own label.
     await page.getByRole("button", { name: "Ask about approach" }).click();
-    await expect(page.getByPlaceholder(/Write a message/)).toHaveValue("Ask about approach");
+    await expect(page.getByPlaceholder(/Write a message/)).toHaveValue(
+      /^Hi Dr\. Morgan, how would your lab approach "How can we reduce false positives in medical imaging models"\?/,
+    );
     await page.getByPlaceholder(/Write a message/).fill("Could we start in January?");
     await page.keyboard.press("Enter");
     await expect(page.getByText("Could we start in January?")).toBeVisible();
@@ -164,4 +167,30 @@ test("a new challenge flows from company to researcher and back", async ({ page 
   await expect(page).toHaveURL(/\/challenges\/new$/);
   await page.goto(matchUrl);
   await expect(page.getByText("January works for us.")).toBeVisible();
+});
+
+// New Dec 3 (#12d): quick replies write a real, editable draft for this match.
+test.describe("Quick replies", () => {
+  test("fill in a draft for the company without sending it", async ({ page, db }) => {
+    await page.goto("/matches/m1");
+    const box = page.getByPlaceholder(/Write a message/);
+    await page.getByRole("button", { name: "Explain data access" }).click();
+    await expect(box).toHaveValue(/^Here's what we can share for now, Dr\. Morgan: 12-week pilot;/);
+    await expect(box).toBeFocused();
+    await page.getByRole("button", { name: "Propose an intro call" }).click();
+    await expect(box).toHaveValue(/would you have 30 minutes for an intro call/);
+    await expect(page.getByRole("radiogroup", { name: "Intro call times" })).toBeInViewport();
+    expect(await db.sql(`SELECT 1 FROM messages`)).toHaveLength(1); // only the seed message
+  });
+
+  test("follow the intro call for the lab", async ({ page, db }) => {
+    await db.sql(`INSERT INTO intro_invites (match_id, starts_at) VALUES ('m1', now() + interval '2 days')`);
+    await db.sql(`UPDATE matches SET status = 'intro_scheduled' WHERE id = 'm1'`);
+    await asRole(page, "researcher");
+    await page.goto("/matches/m1");
+    await page.getByRole("button", { name: "Share relevant work" }).click();
+    await expect(page.getByPlaceholder(/Write a message/)).toHaveValue(/^Hi Dylan, here's some of our related work: /);
+    await page.getByRole("button", { name: "Confirm the intro call" }).click();
+    await expect(page.getByPlaceholder(/Write a message/)).toHaveValue(/^Thanks, Dylan\. .+ works for me/);
+  });
 });
