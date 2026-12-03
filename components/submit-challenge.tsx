@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, Lock } from "lucide-react";
-import { submitChallenge } from "@/app/actions";
+import { logEvent, submitChallenge } from "@/app/actions";
 import { intakeOptions, type IntakeAnswers, type Lab } from "@/lib/demo-data";
 import { AreaPicker, Counter, Field, inputClass, MAX_LENGTH } from "@/components/form";
 
@@ -32,6 +32,8 @@ export function SubmitChallenge({ defaults, areaOptions, engagementOptions, chil
   const [inReview, setInReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Getting past step 1 counts as starting the intake, once per visit (metrics, build plan #8).
+  const started = useRef(false);
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm({ ...form, [key]: value });
   const toggle = (key: "blockers" | "resources", option: string) =>
@@ -95,7 +97,12 @@ export function SubmitChallenge({ defaults, areaOptions, engagementOptions, chil
         onSubmit={(e) => {
           e.preventDefault();
           if (!last) {
-            if (stepDone[step]) setStep(step + 1);
+            if (!stepDone[step]) return;
+            if (step === 0 && !started.current) {
+              started.current = true;
+              void logEvent("intake_started");
+            }
+            setStep(step + 1);
             return;
           }
           if (!canSubmit) return;

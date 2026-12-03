@@ -26,7 +26,7 @@ try {
 
   if (reset) {
     await client.query(
-      "TRUNCATE call_outcomes, intro_invites, messages, matches, challenges, labs, companies, intro_call_slots, demo_undo, settings",
+      "TRUNCATE events, call_outcomes, intro_invites, messages, matches, challenges, labs, companies, intro_call_slots, demo_undo, settings",
     );
   }
 
@@ -124,6 +124,16 @@ try {
       sent_at: msg.sentAt,
     });
   }
+  // Seed rows are tagged 'seed', so the metrics page counts only real activity ('live').
+  await client.query(`UPDATE challenges SET source = 'seed' WHERE id = ANY($1) AND source = 'live'`, [
+    challenges.map((c) => c.id),
+  ]);
+  await client.query(`UPDATE matches SET source = 'seed' WHERE id = ANY($1) AND source = 'live'`, [
+    matches.map((m) => m.id),
+  ]);
+  await client.query(`UPDATE messages SET source = 'seed' WHERE id = ANY($1) AND source = 'live'`, [
+    messages.map((m) => m.id),
+  ]);
 
   await client.query("COMMIT");
 

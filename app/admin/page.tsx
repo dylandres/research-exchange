@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { AdminSignIn, ReviewCard, ReviewToggle, SignOutButton } from "@/components/admin-console";
 import { adminConfigured, isAdmin } from "@/lib/admin";
@@ -42,6 +43,9 @@ async function Console() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/admin/metrics" className="text-sm font-medium text-brand hover:underline">
+            Experiment metrics
+          </Link>
           <ReviewToggle on={review} />
           <SignOutButton />
         </div>

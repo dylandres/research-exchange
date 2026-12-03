@@ -523,3 +523,9 @@ export async function recordCallOutcome(
   refresh();
   return {};
 }
+
+// Records a step that leaves no row of its own, for the metrics page (build plan #8).
+export async function logEvent(kind: "intake_started") {
+  if (kind !== "intake_started") return;
+  await pool.query(`INSERT INTO events (kind, source) VALUES ($1, $2)`, [kind, await writeSource()]);
+}

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { pool } from "@/lib/db";
+import type { FunnelCounts } from "@/lib/metrics";
 import type { CallOutcome, CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
@@ -271,10 +272,34 @@ export async function getReviewInbox(): Promise<{ review: boolean; items: Review
 }
 
 // How each side said the intro call went (build plan #16 part A).
-export async function getCallOutcomes(matchId: string): Promise<Partial<Record<"company" | "researcher", CallOutcome>>> {
+export async function getCallOutcomes(
+  matchId: string,
+): Promise<Partial<Record<"company" | "researcher", CallOutcome>>> {
   const rows = await query<CallOutcome & { side: "company" | "researcher" }>(
     `SELECT side, choice, reason FROM call_outcomes WHERE match_id = $1`,
     [matchId],
   );
   return Object.fromEntries(rows.map(({ side, ...outcome }) => [side, outcome]));
+}
+
+// The experiment funnel (build plan #8), from live activity only: seed and demo rows are left out.
+export async function getFunnelCounts(): Promise<FunnelCounts> {
+  const [row] = await query<FunnelCounts>(
+    `SELECT
+       (SELECT count(*) FROM events WHERE kind = 'intake_started' AND source = 'live')::int AS "intakeStarted",
+       (SELECT count(*) FROM challenges WHERE source = 'live')::int AS "challengesSubmitted",
+       (SELECT count(DISTINCT m.challenge_id) FROM matches m JOIN challenges c ON c.id = m.challenge_id
+         WHERE c.source = 'live' AND m.status <> 'suggested')::int AS "challengesMatched",
+       (SELECT count(*) FROM matches WHERE source = 'live' AND status <> 'suggested')::int AS "labsNotified",
+       (SELECT count(*) FROM matches WHERE source = 'live' AND interested_at IS NOT NULL)::int AS "labsInterested",
+       (SELECT count(*) FROM matches m WHERE m.source = 'live'
+         AND EXISTS (SELECT 1 FROM messages WHERE match_id = m.id AND sender = 'company' AND source = 'live')
+         AND EXISTS (SELECT 1 FROM messages WHERE match_id = m.id AND sender = 'researcher' AND source = 'live')
+       )::int AS "twoWayConversations",
+       (SELECT count(*) FROM intro_invites WHERE source = 'live')::int AS "invitesSent",
+       (SELECT count(*) FROM intro_invites WHERE source = 'live' AND status = 'accepted')::int AS "invitesAccepted",
+       (SELECT count(*) FROM call_outcomes WHERE source = 'live')::int AS "callsAnswered",
+       (SELECT count(*) FROM call_outcomes WHERE source = 'live' AND choice = 'continue')::int AS "callsContinued"`,
+  );
+  return row;
 }

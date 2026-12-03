@@ -145,3 +145,12 @@ CREATE TABLE IF NOT EXISTS call_outcomes (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (match_id, side)
 );
+
+-- Dec 3: experiment metrics (build plan #8). Steps that leave no row of their own, such as
+-- getting past the first intake step. Everything else is counted from the existing tables.
+CREATE TABLE IF NOT EXISTS events (
+  id         text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  kind       text NOT NULL CHECK (kind IN ('intake_started')),
+  source     text NOT NULL DEFAULT 'live',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
