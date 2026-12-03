@@ -28,7 +28,8 @@ describe("metrics", () => {
     expect(metricStatus(0.5, { min: 0.5 })).toBe("meets");
     expect(metricStatus(0.4, { min: 0.5 })).toBe("below");
     expect(metricStatus(0.05, { min: 0.25, breaksBelow: 0.1 })).toBe("breaks");
-    expect(metricStatus(0.3, undefined)).toBe("meets");
+    // A rate with no target isn't judged (it used to say "meets", which read as a pass).
+    expect(metricStatus(0.3, undefined)).toBe("no-target");
   });
 
   it("builds the funnel in order, with intake completion against 50%", () => {
@@ -48,7 +49,7 @@ describe("metrics", () => {
       "Calls that continue to scoping",
     ]);
     expect(metrics[0]).toMatchObject({ numerator: 1, denominator: 4, rate: 0.25, status: "below" });
-    expect(metrics[2]).toMatchObject({ rate: 2 / 3, status: "meets" });
+    expect(metrics[2]).toMatchObject({ rate: 2 / 3, status: "no-target" });
     expect(metrics[4].status).toBe("no-data");
   });
 

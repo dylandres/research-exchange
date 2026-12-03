@@ -27,6 +27,7 @@ const statusStyle: Record<MetricStatus, { label: string; className: string }> = 
   below: { label: "Below target", className: "bg-amber-50 text-amber-800" },
   breaks: { label: "Breaks", className: "bg-red-50 text-red-700" },
   "no-data": { label: "No data", className: "bg-zinc-100 text-zinc-500" },
+  "no-target": { label: "No target", className: "bg-zinc-100 text-zinc-500" },
 };
 
 async function Metrics() {

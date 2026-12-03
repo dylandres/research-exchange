@@ -15,7 +15,7 @@ export type FunnelCounts = {
 };
 
 export type Threshold = { min: number; breaksBelow?: number };
-export type MetricStatus = "meets" | "below" | "breaks" | "no-data";
+export type MetricStatus = "meets" | "below" | "breaks" | "no-data" | "no-target";
 export type Metric = {
   label: string;
   numerator: number;
@@ -32,7 +32,7 @@ export function rate(numerator: number, denominator: number): number | null {
 
 export function metricStatus(value: number | null, threshold?: Threshold): MetricStatus {
   if (value === null) return "no-data";
-  if (!threshold) return "meets";
+  if (!threshold) return "no-target";
   if (threshold.breaksBelow !== undefined && value < threshold.breaksBelow) return "breaks";
   return value >= threshold.min ? "meets" : "below";
 }

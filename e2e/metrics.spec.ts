@@ -44,6 +44,8 @@ test("counts a live intake from start to submit, once per visit", async ({ page,
   await expect(row(page, "Intake completion")).toContainText("100%");
   await expect(row(page, "Intake completion")).toContainText("Meets");
   await expect(row(page, "Challenges matched to a lab")).toContainText("1 of 1");
+  // Rows without a target aren't marked as passing.
+  await expect(row(page, "Challenges matched to a lab")).toContainText("No target");
   await expect(row(page, "Labs that said yes")).toContainText("0 of 2");
 });
 
