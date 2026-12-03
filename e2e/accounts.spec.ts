@@ -1,4 +1,4 @@
-import { asRole, expect, navBadge, test } from "./fixtures";
+import { asRole, expect, navBadge, test, submitIntake } from "./fixtures";
 
 const menu = (page: import("@playwright/test").Page) => page.getByRole("button", { name: /Switch account/ });
 
@@ -61,7 +61,7 @@ test.describe("switching accounts", () => {
     await asRole(page, "company", "harbor");
     await page.goto("/challenges/new");
     await page.locator("#problem").fill("Flag missed follow-up appointments");
-    await page.getByRole("button", { name: "Submit Challenge" }).click();
+    await submitIntake(page);
     await expect(page.getByRole("status")).toContainText("Challenge submitted");
     const [row] = await db.sql<{ company_id: string }>(`SELECT company_id FROM challenges WHERE title = $1`, [
       "Flag missed follow-up appointments",

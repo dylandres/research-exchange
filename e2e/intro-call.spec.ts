@@ -1,6 +1,6 @@
 import { asRole, expect, navBadge, test } from "./fixtures";
-import { formatSlot } from "../lib/format.ts";
-import { nextSlots } from "../lib/slots.ts";
+import { formatDay, formatSlot } from "../lib/format.ts";
+import { bookableDays, dayTimes, nextSlots } from "../lib/slots.ts";
 
 // New Dec 3 (build plan #3): the lab accepts an intro-call invite or asks for another time.
 const [first, second] = nextSlots(new Date());
@@ -129,4 +129,48 @@ test("the company can't answer its own invite", async ({ page, db }) => {
   await expect(page.getByRole("status").filter({ hasText: "Invite sent for" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(0);
   await expect(page.getByRole("radio")).toHaveCount(0);
+});
+
+// New Dec 3 (build plan #12c): pick any weekday time in the next two weeks, not just the three suggestions.
+test.describe("Calendar picker (company)", () => {
+  test("books a picked day and time, and the lab sees exactly that time", async ({ page, db, browser }) => {
+    const day = bookableDays(new Date())[1];
+    const time = dayTimes(day)[1]; // 9:30 AM New York time
+    await page.goto("/matches/m1");
+    await page.getByRole("button", { name: "Pick another day and time" }).click();
+    const days = page.getByRole("group", { name: "Day" }).getByRole("button");
+    await expect(days).toHaveCount(bookableDays(new Date()).length);
+    await expect(page.getByLabel("Time", { exact: true })).toBeDisabled();
+
+    await page.getByRole("button", { name: formatDay(time), exact: true }).click();
+    await expect(page.getByLabel("Time", { exact: true }).locator("option")).toHaveCount(17); // placeholder + 16 half hours
+    await page.getByLabel("Time", { exact: true }).selectOption(time);
+    await page.getByRole("button", { name: "Send Invite" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Invite sent for" })).toContainText(formatSlot(time));
+
+    await expect
+      .poll(async () =>
+        (await db.sql<{ starts_at: Date }>(`SELECT starts_at FROM intro_invites WHERE match_id = 'm1'`)).map((r) =>
+          r.starts_at.toISOString(),
+        ),
+      )
+      .toEqual([time]);
+
+    const lab = await browser.newContext();
+    const labPage = await lab.newPage();
+    await asRole(labPage, "researcher");
+    await labPage.goto("/matches/m1");
+    await expect(labPage.getByRole("status").filter({ hasText: "proposed" })).toContainText(formatSlot(time));
+    await lab.close();
+  });
+
+  test("lists only weekdays", async ({ page }) => {
+    await page.goto("/matches/m1");
+    await page.getByRole("button", { name: "Pick another day and time" }).click();
+    const labels = await page
+      .getByRole("group", { name: "Day" })
+      .getByRole("button")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    expect(labels.some((l) => /^(Sat|Sun)/.test(l ?? ""))).toBe(false);
+  });
 });

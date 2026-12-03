@@ -52,16 +52,74 @@ export function nextSlots(now: Date, count = TIMES.length): string[] {
     const weekday = date.getUTCDay();
     if (weekday === 0 || weekday === 6) continue;
     const [hour, minute] = TIMES[slots.length % TIMES.length];
-    slots.push(
-      nyTime(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), hour, minute).toISOString(),
-    );
+    slots.push(nyTime(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), hour, minute).toISOString());
   }
   return slots;
 }
 
-// Whether a requested invite time is acceptable: a real time, in the future, within range.
+// Calls are booked on weekdays, 9:00 to 17:00 New York time, in 30-minute steps (the last
+// start is 16:30), from tomorrow up to MAX_DAYS_AHEAD days out.
+export const WORK_START = 9 * 60;
+export const WORK_END = 17 * 60;
+export const STEP_MINUTES = 30;
+
+// Weekday (0 = Sunday) and minutes since midnight in New York at an instant.
+function nyClock(instant: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: ZONE,
+    weekday: "short",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(instant);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+  return { weekday, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+}
+
+export type BookableDay = { key: string; year: number; month: number; day: number; weekday: number };
+
+// Business days a call can be booked on: tomorrow (New York date) through MAX_DAYS_AHEAD days.
+export function bookableDays(now: Date): BookableDay[] {
+  const today = nyDate(now);
+  const days: BookableDay[] = [];
+  for (let ahead = 1; ahead <= MAX_DAYS_AHEAD; ahead++) {
+    const date = new Date(Date.UTC(today.year, today.month - 1, today.day + ahead));
+    const weekday = date.getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+    const [year, month, day] = [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()];
+    const key = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    days.push({ key, year, month, day, weekday });
+  }
+  return days;
+}
+
+// Every start time on a day, as ISO instants: 9:00, 9:30, ... 16:30 New York time.
+export function dayTimes({ year, month, day }: Pick<BookableDay, "year" | "month" | "day">): string[] {
+  const times: string[] = [];
+  for (let m = WORK_START; m < WORK_END; m += STEP_MINUTES) {
+    times.push(nyTime(year, month, day, Math.floor(m / 60), m % 60).toISOString());
+  }
+  return times;
+}
+
+// Whether a requested invite time is acceptable: a real time on a bookable day, during
+// working hours, on a 30-minute step. The server checks this before saving an invite.
 export function isBookable(iso: string, now: Date) {
-  const time = new Date(iso).getTime();
-  if (Number.isNaN(time)) return false;
-  return time > now.getTime() && time <= now.getTime() + MAX_DAYS_AHEAD * 24 * 60 * 60_000;
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return false;
+  const day = nyDate(instant);
+  if (!bookableDays(now).some((d) => d.year === day.year && d.month === day.month && d.day === day.day)) {
+    return false;
+  }
+  const { weekday, minutes } = nyClock(instant);
+  return (
+    weekday >= 1 &&
+    weekday <= 5 &&
+    minutes >= WORK_START &&
+    minutes < WORK_END &&
+    minutes % STEP_MINUTES === 0 &&
+    instant.getUTCSeconds() === 0 &&
+    instant.getUTCMilliseconds() === 0
+  );
 }

@@ -8,7 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { challenges, companies, companyProfiles, labs, matches, messages } from "../lib/demo-data.ts";
+import { challenges, companies, companyProfiles, intakeExamples, labs, matches, messages } from "../lib/demo-data.ts";
 
 const reset = process.argv.includes("--reset");
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
@@ -25,7 +25,9 @@ try {
   await client.query(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"));
 
   if (reset) {
-    await client.query("TRUNCATE intro_invites, messages, matches, challenges, labs, companies, intro_call_slots");
+    await client.query(
+      "TRUNCATE intro_invites, messages, matches, challenges, labs, companies, intro_call_slots, demo_undo",
+    );
   }
 
   const insert = (table: string, row: Record<string, unknown>) => {
@@ -91,6 +93,14 @@ try {
       // Keep the demo challenges in their listed order.
       created_at: new Date(Date.UTC(2026, 10, 10 - i)),
     });
+    // The intake answers, only if missing, so existing databases get them too.
+    const a = intakeExamples[c.id];
+    await client.query(
+      `UPDATE challenges SET why_important = $2, tried = $3, blockers = $4, shareable_resources = $5,
+         not_shared = $6, confidentiality = $7, duration_bucket = $8, hours_per_week = $9
+       WHERE id = $1 AND why_important = ''`,
+      [c.id, a.whyImportant, a.tried, a.blockers, a.resources, a.notShared, a.confidentiality, a.duration, a.hours],
+    );
   }
   for (const m of matches) {
     const firstMessage = messages.find((msg) => msg.matchId === m.id);

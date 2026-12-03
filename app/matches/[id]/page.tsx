@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import {
   getChallenge,
   getCompanyMatch,
+  getIntroCallCalendar,
   getIntroCallSlots,
   getLab,
   getLabMatch,
@@ -83,11 +84,12 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
   const match = await getCompanyMatch(id);
   if (!match) notFound();
 
-  const [lab, challenge, messages, slots, invite] = await Promise.all([
+  const [lab, challenge, messages, slots, calendar, invite] = await Promise.all([
     getLab(match.labId),
     getChallenge(match.challengeId),
     getMessages(match.id),
     getIntroCallSlots(),
+    getIntroCallCalendar(),
     getLatestInvite(match.id),
   ]);
 
@@ -108,6 +110,12 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
         }}
         messages={toChat(messages)}
         slots={slots.map(toSlot)}
+        calendar={calendar.map((day) => ({
+          key: day.key,
+          weekday: day.weekday,
+          label: formatDay(day.times[0]),
+          times: day.times.map(toSlot),
+        }))}
         invite={toInvite(invite)}
         replyContext={{ challengeTitle: challenge.title, constraints: challenge.constraints, relevantWork: [] }}
         summary={<LabSummary lab={lab} score={match.score} />}
@@ -154,6 +162,7 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         }}
         messages={toChat(messages)}
         slots={[]}
+        calendar={[]}
         invite={toInvite(invite)}
         links={
           <Link
@@ -291,6 +300,24 @@ function WhyMatched({ lab, match }: { lab: Lab; match: Match }) {
   );
 }
 
+// The intake answers a lab needs to judge the challenge (build plan #5). Empty answers are left out.
+function intakeRows(intake: Challenge["intake"]) {
+  if (!intake) return [];
+  const rows: { label: string; value: ReactNode }[] = [
+    { label: "Why it matters", value: intake.whyImportant },
+    { label: "Tried so far", value: intake.tried },
+    { label: "What's blocking them", value: intake.blockers.length ? <Chips items={intake.blockers} /> : "" },
+    { label: "They can provide", value: intake.resources.length ? <Checklist items={intake.resources} /> : "" },
+    { label: "Not shared before selection", value: intake.notShared },
+    { label: "Sharing sensitive information", value: intake.confidentiality },
+    {
+      label: "Time expected",
+      value: [intake.duration, intake.hours && `${intake.hours} a week`].filter(Boolean).join(" · "),
+    },
+  ];
+  return rows.filter((row) => row.value);
+}
+
 function ChallengeDetails({ challenge, match }: { challenge: Challenge; match: Match }) {
   return (
     <DetailRows
@@ -298,6 +325,7 @@ function ChallengeDetails({ challenge, match }: { challenge: Challenge; match: M
       subtitle="What the company shared. Detailed data comes later, after an NDA."
       rows={[
         { label: "Goal", value: <Checklist items={challenge.goal} /> },
+        ...intakeRows(challenge.intake),
         { label: "Constraints", value: <Checklist items={challenge.constraints} /> },
         { label: "Research areas", value: <Chips items={challenge.tags} /> },
         { label: "Why we matched you", value: match.whyMatched },

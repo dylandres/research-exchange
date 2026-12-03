@@ -1,4 +1,4 @@
-import { asRole, expect, test } from "./fixtures";
+import { asRole, expect, test, submitIntake } from "./fixtures";
 import { formatSlot } from "../lib/format.ts";
 import { nextSlots } from "../lib/slots.ts";
 
@@ -116,7 +116,7 @@ test("a new challenge flows from company to researcher and back", async ({ page 
   // Company submits a challenge.
   await page.goto("/challenges/new");
   await page.locator("#problem").fill("Explain each alert to radiologists");
-  await page.getByRole("button", { name: "Submit Challenge" }).click();
+  await submitIntake(page);
   await expect(page.getByRole("status")).toContainText("Challenge submitted");
 
   // The researcher sees it and says yes.

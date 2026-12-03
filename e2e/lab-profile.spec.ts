@@ -1,4 +1,4 @@
-import { asRole, expect, test } from "./fixtures";
+import { asRole, expect, test, submitIntake } from "./fixtures";
 
 test.describe("Lab Profile", () => {
   test("opens from Match Details (company)", async ({ page }) => {
@@ -87,7 +87,7 @@ test.describe("Lab Profile editing (researcher)", () => {
     await asRole(page, "company");
     await page.goto("/challenges/new");
     await page.locator("#problem").fill("Detect drift in scanner calibration");
-    await page.getByRole("button", { name: "Submit Challenge" }).click();
+    await submitIntake(page);
     await expect(page.getByRole("status")).toContainText("1 lab");
     await expect(page.getByRole("listitem").filter({ hasText: "Notified" })).toHaveText([/NYU Medical Imaging Lab/]);
   });

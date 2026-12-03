@@ -41,6 +41,7 @@ export type Challenge = {
   constraints: string[];
   duration: string;
   details: string[];
+  intake?: IntakeAnswers; // the rest of the intake form, when read from the database
 };
 
 export type MatchStatus = "notified" | "interested" | "intro_scheduled";
@@ -79,6 +80,89 @@ export const researchAreas = [
   "Optimization",
   "Materials Science",
 ];
+
+// Options from the team's intake form ("[Draft] Project Intake Form"), word for word, so the
+// app asks what Experiment 1 asked (build plan #5).
+export const intakeOptions = {
+  blockers: [
+    "Lack of specialized expertise",
+    "Lack of time",
+    "Lack of staff",
+    "Lack of research capability",
+    "Cost of hiring a specialist",
+  ],
+  resources: [
+    "General description of the problem",
+    "Technical documentation",
+    "Anonymized or sample data",
+    "Proprietary/internal data",
+    "Existing code or software",
+    "Access to company tools or systems",
+    "Interviews with employees or subject-matter experts",
+  ],
+  confidentiality: [
+    "I am comfortable sharing the necessary information during the initial matching process.",
+    "I would share high-level or anonymized information initially and more details after selecting a researcher.",
+    "I would share sensitive information only after signing an NDA.",
+    "I would not be comfortable sharing proprietary information with an external researcher.",
+  ],
+  duration: ["Less than 4 weeks", "4–8 weeks", "2–3 months", "More than 3 months", "Not sure"],
+  hours: ["Less than 3 hours", "3–5 hours", "6–10 hours", "More than 10 hours", "Not sure"],
+};
+
+export type IntakeAnswers = {
+  whyImportant: string;
+  tried: string;
+  blockers: string[];
+  resources: string[];
+  notShared: string;
+  confidentiality: string;
+  engagementType: string;
+  duration: string;
+  hours: string;
+};
+
+// Example intake answers that prefill the Submit form for each seed company's challenge.
+export const intakeExamples: Record<string, IntakeAnswers> = {
+  "false-positives": {
+    whyImportant: "Radiologists stop trusting the triage queue when too many flagged exams are normal.",
+    tried: "Threshold tuning and a second model trained on hard negatives. Sensitivity dropped below target.",
+    blockers: ["Lack of specialized expertise", "Lack of research capability"],
+    resources: ["General description of the problem", "Anonymized or sample data", "Technical documentation"],
+    notShared: "Patient-level data and our full model weights.",
+    confidentiality: "I would share sensitive information only after signing an NDA.",
+    engagementType: "Pilot Project",
+    duration: "2–3 months",
+    hours: "6–10 hours",
+  },
+  "discharge-notes": {
+    whyImportant: "Follow-up visits are missed when key instructions are buried in long discharge notes.",
+    tried: "Keyword rules and an off-the-shelf summarizer that left out medication changes.",
+    blockers: ["Lack of staff", "Lack of specialized expertise"],
+    resources: ["General description of the problem", "Anonymized or sample data"],
+    notShared: "Any identifiable patient information.",
+    confidentiality:
+      "I would share high-level or anonymized information initially and more details after selecting a researcher.",
+    engagementType: "Pilot Project",
+    duration: "2–3 months",
+    hours: "3–5 hours",
+  },
+  "defect-detection": {
+    whyImportant: "False rejects after a lighting change cost us a day of re-inspection per line.",
+    tried: "Retraining on new images after each change, which takes weeks to label.",
+    blockers: ["Lack of research capability", "Cost of hiring a specialist"],
+    resources: [
+      "Anonymized or sample data",
+      "Existing code or software",
+      "Interviews with employees or subject-matter experts",
+    ],
+    notShared: "Customer part designs.",
+    confidentiality: "I would share sensitive information only after signing an NDA.",
+    engagementType: "Sponsored Research",
+    duration: "More than 3 months",
+    hours: "More than 10 hours",
+  },
+};
 
 export const engagementTypes = ["Sponsored Research", "Pilot Project", "Consulting", "Student Placement"];
 

@@ -110,3 +110,13 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS data_sharing text NOT NULL DEFAUL
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS budget text NOT NULL DEFAULT '';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS engagement_types text[] NOT NULL DEFAULT '{}';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS past_collaborations text[] NOT NULL DEFAULT '{}';
+
+-- Dec 3: the full intake form (build plan #5). Filled for the seed challenges by db-setup when empty.
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS why_important text NOT NULL DEFAULT '';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS tried text NOT NULL DEFAULT '';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS blockers text[] NOT NULL DEFAULT '{}';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS shareable_resources text[] NOT NULL DEFAULT '{}';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS not_shared text NOT NULL DEFAULT '';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS confidentiality text NOT NULL DEFAULT '';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS duration_bucket text NOT NULL DEFAULT '';
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS hours_per_week text NOT NULL DEFAULT '';

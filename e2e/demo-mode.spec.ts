@@ -1,4 +1,4 @@
-import { asRole, expect, test } from "./fixtures";
+import { asRole, expect, test, submitIntake } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // New Dec 3 (build plan #4): demo mode tags everything done while presenting, and Reset demo
@@ -32,7 +32,7 @@ test.describe("Demo mode", () => {
     await page.goto("/challenges/new");
     await startDemo(page);
     await page.locator("#problem").fill("Demo challenge to reset");
-    await page.getByRole("button", { name: "Submit Challenge" }).click();
+    await submitIntake(page);
     await expect(page.getByRole("status")).toContainText("Challenge submitted");
     const [saved] = await db.sql<{ source: string }>(
       `SELECT source FROM challenges WHERE title = 'Demo challenge to reset'`,

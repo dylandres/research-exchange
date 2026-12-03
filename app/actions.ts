@@ -4,9 +4,17 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { pool } from "@/lib/db";
-import { companyStages, engagementTypes, type Lab, type MatchStatus, type Role } from "@/lib/demo-data";
+import {
+  companyStages,
+  engagementTypes,
+  intakeOptions,
+  type IntakeAnswers,
+  type Lab,
+  type MatchStatus,
+  type Role,
+} from "@/lib/demo-data";
 import { formatSlot } from "@/lib/format";
-import { cleanText, matchLabs, toLines } from "@/lib/matching";
+import { challengeDetails, cleanText, durationLabel, matchLabs, toLines } from "@/lib/matching";
 import { callTurn, inviteReply, isConversationOpen, type CallStatus } from "@/lib/pipeline";
 import {
   COMPANY_COOKIE,
@@ -61,12 +69,14 @@ export async function setAccount(formData: FormData) {
 
 // Saves a company's challenge and notifies every lab that shares a research area.
 // Matching is a simple area overlap for now; the team still matches by hand.
-export async function submitChallenge(input: {
-  problem: string;
-  goal: string;
-  researchAreas: string[];
-  constraints: string;
-}): Promise<{ labs: Lab[] }> {
+export async function submitChallenge(
+  input: {
+    problem: string;
+    goal: string;
+    researchAreas: string[];
+    constraints: string;
+  } & IntakeAnswers,
+): Promise<{ labs: Lab[] }> {
   if ((await getRole()) !== "company") throw new Error("Only a company can submit a challenge.");
   const companyId = await getCompanyId();
   const source = await writeSource();
@@ -77,6 +87,22 @@ export async function submitChallenge(input: {
     throw new Error("Problem statement, goal and at least one research area are required.");
   }
   const constraints = toLines(input.constraints);
+  // The rest of the intake form (build plan #5). Choices must be one of the form's options.
+  const oneOf = (value: string, options: string[]) => (options.includes(value) ? value : "");
+  const intake = {
+    whyImportant: cleanText(input.whyImportant ?? ""),
+    tried: cleanText(input.tried ?? ""),
+    blockers: (input.blockers ?? []).filter((b) => intakeOptions.blockers.includes(b)),
+    resources: (input.resources ?? []).filter((r) => intakeOptions.resources.includes(r)),
+    notShared: cleanText(input.notShared ?? ""),
+    confidentiality: oneOf(input.confidentiality, intakeOptions.confidentiality),
+    engagementType: oneOf(input.engagementType, engagementTypes),
+    duration: oneOf(input.duration, intakeOptions.duration),
+    hours: oneOf(input.hours, intakeOptions.hours),
+  };
+  if (!intake.confidentiality || !intake.engagementType || !intake.duration || !intake.hours) {
+    throw new Error("Confidentiality, engagement type, duration and hours per week are required.");
+  }
 
   const { rows: labs } = await pool.query<Lab>(
     `SELECT id, name, lead, lead_title AS "leadTitle", institution, areas, focus, capacity,
@@ -93,10 +119,29 @@ export async function submitChallenge(input: {
       rows: [challenge],
     } = await client.query<{ id: string }>(
       `INSERT INTO challenges (company_id, title, engagement_type, goal, research_areas, tags,
-         constraints, duration, details, source)
-       VALUES ($1, $2, 'Pilot Project', $3, $4, $4, $5, $6, $7, $8)
+         constraints, duration, details, source, why_important, tried, blockers, shareable_resources,
+         not_shared, confidentiality, duration_bucket, hours_per_week)
+       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING id`,
-      [companyId, title, goal, areas, constraints, constraints[0] ?? "", constraints.slice(0, 3), source],
+      [
+        companyId,
+        title,
+        intake.engagementType,
+        goal,
+        areas,
+        constraints,
+        durationLabel(intake.duration),
+        challengeDetails(intake),
+        source,
+        intake.whyImportant,
+        intake.tried,
+        intake.blockers,
+        intake.resources,
+        intake.notShared,
+        intake.confidentiality,
+        intake.duration,
+        intake.hours,
+      ],
     );
     for (const m of matched) {
       await client.query(

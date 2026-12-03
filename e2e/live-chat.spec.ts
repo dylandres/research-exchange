@@ -1,4 +1,4 @@
-import { asRole, expect, navBadge, test } from "./fixtures";
+import { asRole, expect, navBadge, test, submitIntake } from "./fixtures";
 import { formatSlot } from "../lib/format.ts";
 import { nextSlots } from "../lib/slots.ts";
 
@@ -60,7 +60,7 @@ test("stops a tab whose role was switched in another tab", async ({ page, db }) 
 test("the company sees a lab say yes without reloading", async ({ page, browser }) => {
   await page.goto("/challenges/new");
   await page.locator("#problem").fill("Explain each alert to radiologists");
-  await page.getByRole("button", { name: "Submit Challenge" }).click();
+  await submitIntake(page);
   await expect(page.getByRole("status")).toContainText("Challenge submitted");
   await page.getByRole("navigation").getByRole("link", { name: "My Challenges" }).click();
   const row = page
@@ -95,7 +95,7 @@ test("the lab sees a new challenge without reloading", async ({ page, browser })
   const companyPage = await company.newPage();
   await companyPage.goto("/challenges/new");
   await companyPage.locator("#problem").fill("Explain each alert to radiologists");
-  await companyPage.getByRole("button", { name: "Submit Challenge" }).click();
+  await submitIntake(companyPage);
   await expect(companyPage.getByRole("status")).toContainText("Challenge submitted");
 
   await expect(page.getByText("Explain each alert to radiologists")).toBeVisible({ timeout: 10_000 });

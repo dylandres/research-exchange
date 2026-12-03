@@ -13,6 +13,7 @@ import { StepList } from "@/components/collaboration-steps";
 export type ChatMessage = { id: string; from: Role; body: string; date?: string; time: string };
 export type Slot = { id: string; day: string; time: string };
 export type Invite = Slot & { inviteId: string; status: CallStatus };
+export type CalendarDay = { key: string; weekday: number; label: string; times: Slot[] };
 
 type Props = {
   matchId: string;
@@ -22,7 +23,8 @@ type Props = {
   // The other side of the conversation.
   counterpart: { name: string; subtitle: string; initials: string; shortName: string };
   messages: ChatMessage[];
-  slots: Slot[]; // times the company can offer (unused for the researcher)
+  slots: Slot[]; // suggested times the company can offer (unused for the researcher)
+  calendar: CalendarDay[]; // every bookable day and time, for "Pick another day and time"
   invite: Invite | null; // the latest invite sent, if any, and the lab's answer
   // Server-rendered pieces: the top card's content, links beside it, and cards below it.
   // What the quick replies need to write a real draft (lib/quick-replies.ts).
@@ -40,6 +42,7 @@ export function MatchDetails({
   counterpart,
   messages,
   slots,
+  calendar,
   invite,
   replyContext,
   summary,
@@ -55,6 +58,9 @@ export function MatchDetails({
   const [, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
   const [slotId, setSlotId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [dayKey, setDayKey] = useState<string | null>(null);
+  const pickedDay = calendar.find((d) => d.key === dayKey);
   const slotsRef = useRef<HTMLDivElement>(null);
   // Set when the server refuses a send because the role was switched in another tab.
   // (Live updates come from AutoRefresh in the sidebar.)
@@ -84,7 +90,7 @@ export function MatchDetails({
   };
 
   const sendInvite = () => {
-    const slot = slots.find((s) => s.id === slotId);
+    const slot = [...slots, ...calendar.flatMap((d) => d.times)].find((s) => s.id === slotId);
     if (!slot) return;
     startTransition(async () => {
       setOptimisticInvite({ ...slot, inviteId: "pending", status: "pending" });
@@ -336,6 +342,71 @@ export function MatchDetails({
                   );
                 })}
               </div>
+              <button
+                type="button"
+                aria-expanded={picking}
+                onClick={() => setPicking(!picking)}
+                className="mt-3 text-sm font-medium text-brand hover:underline"
+              >
+                {picking ? "Hide calendar" : "Pick another day and time"}
+              </button>
+              {picking && (
+                <div className="mt-3 rounded-lg border border-zinc-200 p-3">
+                  <div role="group" aria-label="Day" className="grid grid-cols-5 gap-1.5">
+                    {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => (
+                      <span key={d} className="text-center text-xs font-medium text-zinc-400">
+                        {d}
+                      </span>
+                    ))}
+                    {/* Blank cells so the first day lands under its weekday. */}
+                    {Array.from({ length: (calendar[0]?.weekday ?? 1) - 1 }, (_, i) => (
+                      <span key={`blank-${i}`} />
+                    ))}
+                    {calendar.map((day) => {
+                      const on = day.key === dayKey;
+                      return (
+                        <button
+                          key={day.key}
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={day.label}
+                          onClick={() => {
+                            setDayKey(day.key);
+                            setSlotId(null);
+                          }}
+                          className={`rounded-md border py-1.5 text-sm ${
+                            on
+                              ? "border-brand bg-brand-50 font-semibold text-brand"
+                              : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                          }`}
+                        >
+                          {day.label.split(" ").at(-1)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="mt-3 flex items-center gap-2 text-sm text-zinc-700">
+                    <span className="shrink-0">Time</span>
+                    <select
+                      aria-label="Time"
+                      disabled={!pickedDay}
+                      value={pickedDay?.times.some((t) => t.id === slotId) ? slotId! : ""}
+                      onChange={(e) => setSlotId(e.target.value || null)}
+                      className="w-full rounded-lg border border-zinc-200 px-2 py-1.5 text-sm disabled:bg-zinc-50"
+                    >
+                      <option value="">{pickedDay ? "Choose a time" : "Pick a day first"}</option>
+                      {pickedDay?.times.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.time}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="mt-2 text-xs text-zinc-500">
+                    Weekdays, 9:00 AM to 5:00 PM New York time, up to two weeks out.
+                  </p>
+                </div>
+              )}
               <div className="mt-4 flex items-center justify-between">
                 <p className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <Video className="size-3.5" />

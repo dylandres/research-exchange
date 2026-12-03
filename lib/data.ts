@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { pool } from "@/lib/db";
 import type { CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
-import { nextSlots } from "@/lib/slots";
+import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
 import type { Challenge, Company, CompanyProfile, Lab, Match, Message } from "@/lib/demo-data";
 
 // Reads for the pages. Every call waits for a request (connection()), so the data is
@@ -11,7 +11,10 @@ import type { Challenge, Company, CompanyProfile, Lab, Match, Message } from "@/
 // Reads for the signed-in company or lab use getCompanyId() / getLabId() from the cookies.
 
 const challengeColumns = `c.id, c.company_id AS "companyId", c.title, c.engagement_type AS "engagementType",
-  c.goal, c.research_areas AS "researchAreas", c.tags, c.constraints, c.duration, c.details`;
+  c.goal, c.research_areas AS "researchAreas", c.tags, c.constraints, c.duration, c.details,
+  json_build_object('whyImportant', c.why_important, 'tried', c.tried, 'blockers', c.blockers,
+    'resources', c.shareable_resources, 'notShared', c.not_shared, 'confidentiality', c.confidentiality,
+    'engagementType', c.engagement_type, 'duration', c.duration_bucket, 'hours', c.hours_per_week) AS intake`;
 // The answer to a match's latest intro-call invite (pending, accepted, declined), or null.
 const latestCall = `(SELECT status FROM intro_invites WHERE match_id = m.id ORDER BY created_at DESC LIMIT 1)`;
 const matchColumns = `m.id, m.challenge_id AS "challengeId", m.lab_id AS "labId", m.score, m.status,
@@ -195,6 +198,12 @@ export async function getMessages(matchId: string) {
 export async function getIntroCallSlots() {
   await connection();
   return nextSlots(new Date());
+}
+
+// Every bookable day and its half-hour start times, for the calendar picker (build plan #12c).
+export async function getIntroCallCalendar() {
+  await connection();
+  return bookableDays(new Date()).map((day) => ({ key: day.key, weekday: day.weekday, times: dayTimes(day) }));
 }
 
 export type Invite = { id: string; startsAt: string; status: CallStatus };

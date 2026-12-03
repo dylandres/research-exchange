@@ -46,3 +46,11 @@ export async function asRole(page: Page, role: "company" | "researcher", account
 // The count on a sidebar link, e.g. navBadge(page, "New Matches").
 export const navBadge = (page: Page, label: string) =>
   page.getByRole("navigation").filter({ visible: true }).getByRole("link", { name: label }).locator("span.rounded-full");
+
+// Changed Dec 3 (#5): the Submit form has three steps. Steps through them with the prefilled
+// answers and submits.
+export async function submitIntake(page: Page) {
+  await page.getByRole("button", { name: "Next: Resources" }).click();
+  await page.getByRole("button", { name: "Next: Scope" }).click();
+  await page.getByRole("button", { name: "Submit Challenge" }).click();
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { labs } from "@/lib/demo-data";
-import { cleanText, matchLabs, MAX_LENGTH, toLines } from "@/lib/matching";
+import { intakeExamples, intakeOptions, labs } from "@/lib/demo-data";
+import { challengeDetails, cleanText, matchLabs, MAX_LENGTH, toLines } from "@/lib/matching";
 
 describe("cleanText", () => {
   it("trims whitespace", () => {
@@ -83,6 +83,35 @@ describe("seed data", () => {
         expect(lab.areas, `${m.id}: ${area}`).toContain(area);
         expect([...challengeAreas], `${m.id}: ${area}`).toContain(area);
       }
+    }
+  });
+});
+
+// New Dec 3 (#5): intake answers become the chips on challenge cards.
+describe("challengeDetails", () => {
+  it("turns intake answers into short chips", () => {
+    expect(
+      challengeDetails({
+        duration: "2–3 months",
+        hours: "6–10 hours",
+        confidentiality: "I would share sensitive information only after signing an NDA.",
+        resources: ["General description of the problem", "Anonymized or sample data"],
+      }),
+    ).toEqual(["2–3 months", "6–10 h/week", "Sensitive data after an NDA", "Sample data available"]);
+  });
+
+  it("leaves out what wasn't answered", () => {
+    expect(challengeDetails({ duration: "Not sure", hours: "Not sure", confidentiality: "", resources: [] })).toEqual([
+      "Timeline open",
+    ]);
+  });
+
+  it("has a chip for every confidentiality option and every seed example", () => {
+    for (const option of intakeOptions.confidentiality) {
+      expect(challengeDetails({ duration: "", hours: "", confidentiality: option, resources: [] })).toHaveLength(2);
+    }
+    for (const answers of Object.values(intakeExamples)) {
+      expect(challengeDetails(answers).length).toBeGreaterThanOrEqual(3);
     }
   });
 });
