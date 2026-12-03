@@ -12,7 +12,7 @@ Source material (decks, docs, experiment sheets) is in the team Google Drive und
 
 ## Current scope
 
-A working demo, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the company and researcher side, and the avatar menu signs in as any of the 3 seed companies or 3 seed labs (default: Meridian Health and Dr. Alex Morgan's Applied AI Lab). Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
+A working demo, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the company and researcher side, and the avatar menu signs in as any of the 6 seed companies or 8 seed labs (default: Meridian Health and Dr. Alex Morgan's Applied AI Lab). Two seed matches start further along so a live demo can show every step (`seedPipeline` in `lib/demo-data.ts`): m8 (Parcel Loop and Prof. Reyes) just had its intro call, and m10 (Clause AI and Dr. Okafor) is a running project. Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
 
 Screens (no longer tied to the mockups; each page does one job):
 
@@ -28,7 +28,7 @@ Screens (no longer tied to the mockups; each page does one job):
   - **Project** (`lib/project.ts`): the accepted milestones become a checklist (copied into `milestones`). The lab marks one delivered; the company confirms or asks for changes. "Week N" due dates count from `project_started_at` and show Overdue. The last confirmation makes the match `completed`, and each side leaves one review. `/projects` lists both sides' projects.
   - Every page polls with `router.refresh()` every 3 seconds while visible (`components/auto-refresh.tsx`, mounted in the sidebar; no websockets). Message, invite and call-outcome actions take the identity the page was shown as and refuse if the cookie changed, because tabs in one browser share the role.
 - **Sidebar** lists only built screens. Badges count what needs the user: for the company, labs that said yes with no call yet, asked for another time, or a call waiting for its answer; for the researcher, unanswered challenges (New Matches) and invites or calls waiting for an answer (Conversations). Below `md` the sidebar becomes a top bar; every page must fit 390px without scrolling sideways.
-- **Demo mode** (avatar menu → Start demo mode, `rx-demo` cookie): new rows are tagged `source = 'demo'` and the first change to an existing match, invite, lab or company is saved in `demo_undo`; "Reset demo" in the banner deletes the demo rows and restores the rest (`lib/demo-mode.ts`). Use it when presenting on the production URL.
+- **Demo mode** (avatar menu → Start demo mode, `rx-demo` cookie): new rows are tagged `source = 'demo'` and the first change to an existing match, invite, milestone, lab or company is saved in `demo_undo`; "Reset demo" in the banner deletes the demo rows and restores the rest (`lib/demo-mode.ts`). Use it when presenting on the production URL.
 - **Not built:** accounts, follow-on projects, pricing, notifications.
 
 ## Code map
