@@ -11,7 +11,8 @@ test.describe("switching accounts", () => {
 
     await menu(page).click();
     const options = page.getByRole("menu", { name: "Sign in as another company" }).getByRole("menuitemradio");
-    await expect(options).toHaveCount(3);
+    // Changed Dec 3 (#10): the seed has 6 companies.
+    await expect(options).toHaveCount(6);
     await expect(options.filter({ hasText: "Dylan Andres" })).toHaveAttribute("aria-checked", "true");
     await options.filter({ hasText: "Priya Nair" }).click();
 
@@ -35,7 +36,17 @@ test.describe("switching accounts", () => {
     await page.goto("/challenges");
     await menu(page).click();
     const options = page.getByRole("menu", { name: "Sign in as another researcher" }).getByRole("menuitemradio");
-    await expect(options).toHaveText([/Prof\. Sarah Kim/, /Dr\. Alex Morgan/, /Dr\. Michael Torres/]);
+    // Changed Dec 3 (#10): the seed has 8 labs, listed by id.
+    await expect(options).toHaveText([
+      /Dr\. Mei Lin/,
+      /Prof\. Sarah Kim/,
+      /Dr\. Alex Morgan/,
+      /Dr\. Hannah Okafor/,
+      /Prof\. Jonah Feld/,
+      /Dr\. Rosa Alvarez/,
+      /Dr\. Michael Torres/,
+      /Prof\. Daniel Reyes/,
+    ]);
     await options.filter({ hasText: "Dr. Michael Torres" }).click();
 
     await expect(page).toHaveURL(/\/challenges$/);
@@ -106,5 +117,23 @@ test.describe("switching accounts", () => {
     await asRole(page, "company", "no-such-company");
     await page.goto("/matches");
     await expect(page.getByText("No challenges yet.")).toBeVisible();
+  });
+
+  // New Dec 3 (#10): the richer seed data works for the new accounts too.
+  test("a newer company and lab see their own seed conversation", async ({ page }) => {
+    await asRole(page, "company", "gridline");
+    await page.goto("/matches");
+    const group = page
+      .locator("main section")
+      .filter({ visible: true })
+      .filter({ hasText: "forecast building energy" });
+    await expect(group.getByRole("link").filter({ hasText: "Energy Systems Lab" })).toContainText("Interested");
+    await expect(navBadge(page, "My Challenges")).toHaveText("1");
+
+    await asRole(page, "researcher", "columbia-energy");
+    await page.goto("/matches");
+    await expect(page.getByRole("listitem").filter({ hasText: "Gridline Energy" })).toContainText(
+      "They're 60 mid-size office buildings",
+    );
   });
 });

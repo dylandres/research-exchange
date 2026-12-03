@@ -57,12 +57,12 @@ export function AccountMenu({
         <div
           role="menu"
           aria-label={`Sign in as another ${side}`}
-          className="absolute right-0 z-40 mt-2 w-72 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg"
+          className="absolute right-0 z-40 mt-2 max-h-[75vh] w-72 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-2 shadow-lg"
         >
           <p className="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-zinc-400">
             Sign in as another {side}
           </p>
-          <form action={setAccount} className="flex flex-col gap-0.5">
+          <form action={setAccount} onSubmit={() => setOpen(false)} className="flex flex-col gap-0.5">
             {accounts.map((a) => {
               const on = a.id === current.id;
               return (
@@ -88,7 +88,7 @@ export function AccountMenu({
             })}
           </form>
           {!demo && (
-            <form action={setDemoMode} className="mt-2 border-t border-zinc-100 pt-2">
+            <form action={setDemoMode} onSubmit={() => setOpen(false)} className="mt-2 border-t border-zinc-100 pt-2">
               <input type="hidden" name="demo" value="on" />
               <button
                 type="submit"

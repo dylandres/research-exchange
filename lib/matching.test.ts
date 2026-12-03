@@ -72,6 +72,23 @@ describe("matchLabs", () => {
 });
 
 describe("seed data", () => {
+  // New Dec 3 (#10): db-setup fills these for every seed company and challenge.
+  it("has a profile for every company and intake answers for every challenge", async () => {
+    const { challenges, companies, companyProfiles } = await import("@/lib/demo-data");
+    for (const c of companies) expect(companyProfiles[c.id], c.id).toBeDefined();
+    for (const c of challenges) {
+      expect(intakeExamples[c.id], c.id).toBeDefined();
+      expect(companies.map((co) => co.id)).toContain(c.companyId);
+    }
+  });
+
+  it("keeps some areas without a lab, so matching by hand can be shown", async () => {
+    const { labs } = await import("@/lib/demo-data");
+    const covered = new Set(labs.flatMap((l) => l.areas));
+    expect(covered.has("Cybersecurity")).toBe(false);
+    expect(covered.has("Materials Science")).toBe(false);
+  });
+
   it("lists only areas the lab and the challenge really share", async () => {
     const { challenges, labs, matches } = await import("@/lib/demo-data");
     for (const m of matches) {

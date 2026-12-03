@@ -41,8 +41,9 @@ test.describe("Demo mode", () => {
 
     await resetDemo(page);
     expect(await db.sql(`SELECT 1 FROM challenges WHERE title = 'Demo challenge to reset'`)).toHaveLength(0);
-    expect(await db.sql(`SELECT 1 FROM challenges`)).toHaveLength(3);
-    expect(await db.sql(`SELECT 1 FROM matches`)).toHaveLength(5);
+    // Changed Dec 3 (#10): the seed now has 6 challenges and 10 matches.
+    expect(await db.sql(`SELECT 1 FROM challenges`)).toHaveLength(6);
+    expect(await db.sql(`SELECT 1 FROM matches`)).toHaveLength(10);
   });
 
   test("reset undoes a yes, a message, an invite answer and a profile edit", async ({ page, db }) => {
@@ -129,5 +130,12 @@ test.describe("Demo mode", () => {
     await banner(page).getByRole("button", { name: "Reset demo" }).click();
     await banner(page).getByRole("button", { name: "Cancel" }).click();
     await expect(banner(page).getByRole("button", { name: "Reset demo" })).toBeVisible();
+  });
+
+  // New Dec 3: choosing "Start demo mode" closes the account menu, so it can't cover the page.
+  test("starting demo mode closes the account menu", async ({ page }) => {
+    await page.goto("/challenges/new");
+    await startDemo(page);
+    await expect(page.getByRole("menu")).toHaveCount(0);
   });
 });

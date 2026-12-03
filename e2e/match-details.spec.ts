@@ -180,7 +180,8 @@ test.describe("Quick replies", () => {
     await page.getByRole("button", { name: "Propose an intro call" }).click();
     await expect(box).toHaveValue(/would you have 30 minutes for an intro call/);
     await expect(page.getByRole("radiogroup", { name: "Intro call times" })).toBeInViewport();
-    expect(await db.sql(`SELECT 1 FROM messages`)).toHaveLength(1); // only the seed message
+    // Changed Dec 3 (#10): other matches have seed messages too, so count m1's only.
+    expect(await db.sql(`SELECT 1 FROM messages WHERE match_id = 'm1'`)).toHaveLength(1); // only the seed message
   });
 
   test("follow the intro call for the lab", async ({ page, db }) => {

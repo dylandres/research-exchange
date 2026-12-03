@@ -50,7 +50,8 @@ test("stops a tab whose role was switched in another tab", async ({ page, db }) 
   await expect(other).toHaveURL(/\/challenges$/);
 
   await expect(page.getByRole("alert").filter({ hasText: "You switched roles or accounts in another tab." })).toBeVisible({ timeout: 10_000 });
-  expect(await db.sql(`SELECT id FROM messages WHERE sender = 'company'`)).toHaveLength(0);
+  // Changed Dec 3 (#10): the richer seed data has company messages on other matches, so check m1 only.
+  expect(await db.sql(`SELECT id FROM messages WHERE sender = 'company' AND match_id = 'm1'`)).toHaveLength(0);
 
   await page.getByRole("button", { name: "Reload" }).click();
   await expect(page.getByRole("heading", { name: "Conversation", level: 1 })).toBeVisible();
