@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, Clock, Lock, Send, Video } from "lucide-react";
-import { recordCallOutcome, respondToInvite, sendIntroInvite, sendMessage } from "@/app/actions";
+import { endMatch, recordCallOutcome, respondToInvite, sendIntroInvite, sendMessage } from "@/app/actions";
 import type { MatchStatus, Role } from "@/lib/demo-data";
 import {
   callTurn,
+  canEndMatch,
+  closedStep,
   currentStep,
   inviteReply,
   isConversationOpen,
@@ -16,6 +18,7 @@ import {
   type CallChoice,
   type CallOutcome,
   type CallStatus,
+  type Closure,
 } from "@/lib/pipeline";
 import { RoleChangedNotice } from "@/components/auto-refresh";
 import { quickReplies, type ReplyContext } from "@/lib/quick-replies";
@@ -40,6 +43,7 @@ type Props = {
   callEnded: boolean; // the booked call is over (build plan #16 part A)
   outcomes: Partial<Record<Role, CallOutcome>>; // how each side said the call went
   ndaSigned?: boolean; // both sides signed the NDA (build plan #16 part B)
+  closure?: Closure | null; // who closed the match, why and from which step
   // Server-rendered pieces: the top card's content, links beside it, and cards below it.
   // What the quick replies need to write a real draft (lib/quick-replies.ts).
   replyContext: Omit<ReplyContext, "viewer" | "to" | "invite">;
@@ -61,6 +65,7 @@ export function MatchDetails({
   callEnded,
   outcomes: savedOutcomes,
   ndaSigned = false,
+  closure = null,
   replyContext,
   summary,
   links,
@@ -90,7 +95,16 @@ export function MatchDetails({
 
   const open = isConversationOpen(status);
   const isCompany = viewer === "company";
-  const step = invited ? Math.max(currentStep(status), 2) : currentStep(status);
+  const step =
+    status === "closed" && closure
+      ? closedStep(closure.from)
+      : invited
+        ? Math.max(currentStep(status), 2)
+        : currentStep(status);
+  // Ended outside the after-call question (build plan #16): before the call, in scoping or a project.
+  const endedElsewhere = status === "closed" && closure !== null && closure.from !== "intro_scheduled";
+  const [ending, setEnding] = useState(false);
+  const [endReason, setEndReason] = useState("");
   const turn = callTurn(status, invited?.status);
   // The intro call has happened: ask how it went, then scoping or closed (build plan #16 part A).
   const afterCall =
@@ -152,7 +166,9 @@ export function MatchDetails({
   };
   const other: Role = isCompany ? "researcher" : "company";
   // Who closed the match and why, from the "not a fit" answer.
-  const closedBy = (["company", "researcher"] as const).find((side) => outcomes[side]?.choice === "not_fit");
+  const closedBy =
+    closure?.by ?? (["company", "researcher"] as const).find((side) => outcomes[side]?.choice === "not_fit");
+  const closedReason = closure?.reason || (closedBy ? outcomes[closedBy]?.reason : "") || "";
 
   const callNote = !invited
     ? "Not scheduled yet"
@@ -362,14 +378,20 @@ export function MatchDetails({
 
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
           <h2 className="font-semibold text-zinc-900">
-            {afterCall ? "After the intro call" : isCompany ? "Propose an intro call" : "Intro call"}
+            {endedElsewhere
+              ? "Match closed"
+              : afterCall
+                ? "After the intro call"
+                : isCompany
+                  ? "Propose an intro call"
+                  : "Intro call"}
           </h2>
 
           {status === "closed" ? (
             <p role="status" className="mt-3 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700">
-              {closedBy === viewer ? "You" : counterpart.shortName} said it&apos;s not a fit
-              {closedBy && outcomes[closedBy]?.reason ? ` (${outcomes[closedBy]?.reason})` : ""}. This match is closed
-              for both sides.
+              {closedBy === viewer ? "You" : counterpart.shortName}{" "}
+              {endedElsewhere ? "ended the match" : "said it's not a fit"}
+              {closedReason ? ` (${closedReason})` : ""}. This match is closed for both sides.
             </p>
           ) : status === "scoping" || status === "project" || status === "completed" ? (
             <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
@@ -631,6 +653,60 @@ export function MatchDetails({
               No call proposed yet. {counterpart.shortName} will propose a time here, or you can suggest one in the
               chat.
             </p>
+          )}
+
+          {canEndMatch(status) && !(status === "intro_scheduled" && callEnded) && (
+            <div className="mt-4 border-t border-zinc-100 pt-3 text-sm">
+              {ending ? (
+                <form
+                  className="flex flex-col gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!endReason) return;
+                    startTransition(async () => {
+                      const result = await endMatch(matchId, endReason, identity);
+                      if (result.error === "role") setRoleChanged(true);
+                    });
+                  }}
+                >
+                  <label>
+                    <span className="font-medium text-zinc-900">Why are you ending it?</span>
+                    <select
+                      value={endReason}
+                      onChange={(e) => setEndReason(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="">Choose a reason</option>
+                      {notFitReasons.map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-xs text-zinc-500">
+                    {counterpart.shortName} sees the reason, and the conversation becomes read-only for both of you.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      disabled={!endReason}
+                      className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+                    >
+                      End Match
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEnding(false)}
+                      className="rounded-lg px-3 py-2 text-sm text-zinc-600 hover:bg-zinc-100"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button type="button" onClick={() => setEnding(true)} className="text-xs text-zinc-500 hover:underline">
+                  End this match
+                </button>
+              )}
+            </div>
           )}
         </section>
       </div>

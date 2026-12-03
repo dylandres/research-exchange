@@ -89,6 +89,10 @@ test("either side can say it's not a fit, which closes the match for both", asyn
   await expect(companyPage.getByRole("button", { name: "Continue to scoping" })).toHaveCount(0);
 
   expect(await db.sql(`SELECT status FROM matches WHERE id = 'm1'`)).toEqual([{ status: "closed" }]);
+  // New Dec 3: the match records who closed it, why, and from which step.
+  expect(await db.sql(`SELECT closed_by, closed_reason, closed_from FROM matches WHERE id = 'm1'`)).toEqual([
+    { closed_by: "researcher", closed_reason: "Budget", closed_from: "intro_scheduled" },
+  ]);
   expect(await db.sql(`SELECT side, choice, reason FROM call_outcomes WHERE match_id = 'm1'`)).toEqual([
     { side: "researcher", choice: "not_fit", reason: "Budget" },
   ]);

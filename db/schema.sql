@@ -231,3 +231,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (match_id, side)
 );
+
+-- Dec 3: who closed a match, why, and from which step (build plan #16: either side can end it).
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS closed_by text;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS closed_reason text NOT NULL DEFAULT '';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS closed_from text;

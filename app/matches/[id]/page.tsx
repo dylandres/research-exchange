@@ -12,6 +12,7 @@ import {
   getLab,
   getLabMatch,
   getCallOutcomes,
+  getClosure,
   getCompany,
   getLatestInvite,
   getNdaState,
@@ -110,7 +111,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
     getCallOutcomes(match.id),
     getNdaState(match.id),
   ]);
-  const [scope, project] = await Promise.all([getScope(match.id), getProject(match.id)]);
+  const [scope, project, closure] = await Promise.all([getScope(match.id), getProject(match.id), getClosure(match.id)]);
   const company = await getCompany(challenge.companyId);
 
   return (
@@ -140,6 +141,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
         callEnded={callEnded(invite)}
         outcomes={outcomes}
         ndaSigned={ndaSigned(nda.signatures)}
+        closure={closure}
         replyContext={{ challengeTitle: challenge.title, constraints: challenge.constraints, relevantWork: [] }}
         summary={<LabSummary lab={lab} score={match.score} />}
         links={
@@ -209,7 +211,7 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
     getNdaState(match.id),
     getScope(match.id),
   ]);
-  const project = await getProject(match.id);
+  const [project, closure] = await Promise.all([getProject(match.id), getClosure(match.id)]);
 
   return (
     <>
@@ -233,6 +235,7 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         callEnded={callEnded(invite)}
         outcomes={outcomes}
         ndaSigned={ndaSigned(nda.signatures)}
+        closure={closure}
         links={
           <Link
             href={`/companies/${company.id}`}

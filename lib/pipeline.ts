@@ -136,3 +136,18 @@ export function outcomeMessage({ choice, reason }: CallOutcome) {
     ? "Thanks for the call. I'd like to continue to scoping."
     : `Thanks for the call. This isn't a fit for us right now (${reason}).`;
 }
+
+// ---- Ending a match (build plan #16) ----
+
+export type Closure = { by: Role; reason: string; from: MatchStatus | null };
+
+// Either side can end a match while it's open: before or after the call, in scoping, or during a
+// project. "Not a fit" after the call does the same through recordCallOutcome.
+export const canEndMatch = (status: MatchStatus) =>
+  status === "interested" || status === "intro_scheduled" || status === "scoping" || status === "project";
+
+// The step a closed match shows: the one it was closed from (Intro Call for older rows).
+export const closedStep = (from: MatchStatus | null | undefined) =>
+  from && from !== "closed" ? currentStep(from) : currentStep("closed");
+
+export const endedMessage = (reason: string) => `I'm ending this match (${reason}). Thank you for your time.`;

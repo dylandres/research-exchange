@@ -4,7 +4,7 @@ import type { FunnelCounts } from "@/lib/metrics";
 import type { DataDetails, Signatures } from "@/lib/nda";
 import type { ScopeComment, ScopeVersion } from "@/lib/scope";
 import type { ProjectMilestone, Review } from "@/lib/project";
-import type { CallOutcome, CallStatus } from "@/lib/pipeline";
+import type { CallOutcome, CallStatus, Closure } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
 import type { Challenge, Company, CompanyProfile, Lab, Match, Message } from "@/lib/demo-data";
@@ -436,4 +436,15 @@ export async function getProjects(role: "company" | "researcher"): Promise<Proje
      ORDER BY m.status = 'completed', m.project_started_at DESC NULLS LAST`,
     [role === "company" ? await getCompanyId() : await getLabId()],
   );
+}
+
+// Who closed a match, why and from which step, or null (build plan #16). Callers must already
+// have checked the match is the viewer's.
+export async function getClosure(matchId: string): Promise<Closure | null> {
+  const [row] = await query<Closure>(
+    `SELECT closed_by AS by, closed_reason AS reason, closed_from AS "from"
+     FROM matches WHERE id = $1 AND status = 'closed' AND closed_by IS NOT NULL`,
+    [matchId],
+  );
+  return row ?? null;
 }

@@ -17,7 +17,9 @@ import { formatSlot } from "@/lib/format";
 import { challengeDetails, cleanText, durationLabel, matchLabs, toLines } from "@/lib/matching";
 import {
   callTurn,
+  canEndMatch,
   canRecordOutcome,
+  endedMessage,
   inviteReply,
   isConversationOpen,
   notFitReasons,
@@ -522,6 +524,13 @@ export async function recordCallOutcome(
       if (next) {
         await rememberForDemo(client, "match", matchId);
         await client.query(`UPDATE matches SET status = $2 WHERE id = $1`, [matchId, next]);
+        if (next === "closed") {
+          const closer = rows.find((r) => r.choice === "not_fit")!;
+          await client.query(
+            `UPDATE matches SET closed_by = $2, closed_reason = $3, closed_from = 'intro_scheduled' WHERE id = $1`,
+            [matchId, closer.side, closer.reason],
+          );
+        }
       }
     }
     await client.query("COMMIT");
@@ -875,6 +884,31 @@ export async function leaveReview(
     `INSERT INTO reviews (match_id, side, rating, body, source) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
     [matchId, role, rating, cleanText(body), await writeSource()],
   );
+  refresh();
+  return {};
+}
+
+// Either side ends an open match with a reason (build plan #16). The chat goes read-only for both.
+export async function endMatch(matchId: string, reason: string, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as) return { error: "role" };
+  const role = await getRole();
+  if (!notFitReasons.includes(reason)) throw new Error("Pick a reason.");
+  const source = await writeSource();
+  await inTransaction(async (client) => {
+    const { rows } = await client.query<{ status: MatchStatus }>(
+      `SELECT m.status FROM matches m JOIN challenges c ON c.id = m.challenge_id
+       WHERE m.id = $1 AND ${role === "company" ? "c.company_id" : "m.lab_id"} = $2 AND m.status <> 'suggested'
+       FOR UPDATE OF m`,
+      [matchId, role === "company" ? await getCompanyId() : await getLabId()],
+    );
+    if (!rows[0] || !canEndMatch(rows[0].status)) throw new Error("This match can't be ended now.");
+    await rememberForDemo(client, "match", matchId);
+    await client.query(
+      `UPDATE matches SET status = 'closed', closed_by = $2, closed_reason = $3, closed_from = $4 WHERE id = $1`,
+      [matchId, role, reason, rows[0].status],
+    );
+    await postMessage(client, matchId, role, endedMessage(reason), source);
+  });
   refresh();
   return {};
 }

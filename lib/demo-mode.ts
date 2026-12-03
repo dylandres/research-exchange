@@ -18,7 +18,8 @@ export async function writeSource() {
 const snapshots = {
   match: `SELECT 'match', id, jsonb_build_object('status', status, 'interested_at', interested_at,
             'data_what', data_what, 'data_format', data_format, 'data_size', data_size, 'data_access', data_access,
-            'project_started_at', project_started_at)
+            'project_started_at', project_started_at, 'closed_by', closed_by,
+            'closed_reason', closed_reason, 'closed_from', closed_from)
           FROM matches WHERE id = $1`,
   invite: `SELECT 'invite', id, jsonb_build_object('status', status, 'responded_at', responded_at)
            FROM intro_invites WHERE id = $1`,
@@ -47,7 +48,9 @@ export async function resetDemoData() {
         interested_at = (u.prev->>'interested_at')::timestamptz,
         data_what = coalesce(u.prev->>'data_what', ''), data_format = coalesce(u.prev->>'data_format', ''),
         data_size = coalesce(u.prev->>'data_size', ''), data_access = coalesce(u.prev->>'data_access', ''),
-        project_started_at = (u.prev->>'project_started_at')::timestamptz
+        project_started_at = (u.prev->>'project_started_at')::timestamptz,
+        closed_by = u.prev->>'closed_by', closed_reason = coalesce(u.prev->>'closed_reason', ''),
+        closed_from = u.prev->>'closed_from'
       FROM demo_undo u WHERE u.kind = 'match' AND u.row_id = m.id`);
     await client.query(`UPDATE intro_invites i SET status = u.prev->>'status',
         responded_at = (u.prev->>'responded_at')::timestamptz

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  canEndMatch,
+  closedStep,
+  endedMessage,
   callTurn,
   canRecordOutcome,
   currentStep,
@@ -133,5 +136,15 @@ describe("after the intro call", () => {
     expect(outcomeMessage({ choice: "not_fit", reason: "Data access" })).toBe(
       "Thanks for the call. This isn't a fit for us right now (Data access).",
     );
+  });
+
+  // New Dec 3 (build plan #16): either side can end an open match.
+  it("lets either side end an open match, and shows the step it was closed from", () => {
+    expect(["interested", "intro_scheduled", "scoping", "project"].every((s) => canEndMatch(s as never))).toBe(true);
+    expect(["notified", "suggested", "completed", "closed"].some((s) => canEndMatch(s as never))).toBe(false);
+    expect(closedStep("scoping")).toBe(3);
+    expect(closedStep("interested")).toBe(1);
+    expect(closedStep(null)).toBe(2); // older rows: closed after the call
+    expect(endedMessage("Budget")).toBe("I'm ending this match (Budget). Thank you for your time.");
   });
 });
