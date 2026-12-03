@@ -1,0 +1,60 @@
+import type { PoolClient } from "pg";
+import { pool } from "@/lib/db";
+import { isDemo } from "@/lib/role";
+
+// Demo mode (build plan #4). While the rx-demo cookie is on:
+// - new rows are tagged source = 'demo';
+// - the first change to an existing match, invite or lab saves its old values in demo_undo.
+// resetDemo() then deletes the demo rows and restores the saved values, so real activity on
+// the same database is left alone (except a row both a tester and the demo changed).
+
+type Db = Pick<PoolClient, "query">;
+
+export async function writeSource() {
+  return (await isDemo()) ? "demo" : "live";
+}
+
+const snapshots = {
+  match: `SELECT 'match', id, jsonb_build_object('status', status, 'interested_at', interested_at)
+          FROM matches WHERE id = $1`,
+  invite: `SELECT 'invite', id, jsonb_build_object('status', status, 'responded_at', responded_at)
+           FROM intro_invites WHERE id = $1`,
+  lab: `SELECT 'lab', id, jsonb_build_object('focus', focus, 'areas', areas, 'capacity', capacity,
+          'engagement_types', engagement_types)
+        FROM labs WHERE id = $1`,
+};
+
+// Call before changing an existing row. Keeps the first snapshot, so a reset goes all the way back.
+export async function rememberForDemo(db: Db, kind: keyof typeof snapshots, rowId: string) {
+  if (!(await isDemo())) return;
+  await db.query(`INSERT INTO demo_undo (kind, row_id, prev) ${snapshots[kind]} ON CONFLICT DO NOTHING`, [rowId]);
+}
+
+export async function resetDemoData() {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`UPDATE matches m SET status = u.prev->>'status',
+        interested_at = (u.prev->>'interested_at')::timestamptz
+      FROM demo_undo u WHERE u.kind = 'match' AND u.row_id = m.id`);
+    await client.query(`UPDATE intro_invites i SET status = u.prev->>'status',
+        responded_at = (u.prev->>'responded_at')::timestamptz
+      FROM demo_undo u WHERE u.kind = 'invite' AND u.row_id = i.id`);
+    await client.query(`UPDATE labs l SET focus = u.prev->>'focus',
+        areas = ARRAY(SELECT jsonb_array_elements_text(u.prev->'areas')),
+        capacity = u.prev->>'capacity',
+        engagement_types = ARRAY(SELECT jsonb_array_elements_text(u.prev->'engagement_types'))
+      FROM demo_undo u WHERE u.kind = 'lab' AND u.row_id = l.id`);
+    await client.query(`DELETE FROM messages WHERE source = 'demo'`);
+    await client.query(`DELETE FROM intro_invites WHERE source = 'demo'`);
+    // Deleting a demo challenge also deletes its matches, messages and invites (ON DELETE CASCADE).
+    await client.query(`DELETE FROM challenges WHERE source = 'demo'`);
+    await client.query(`DELETE FROM demo_undo`);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}

@@ -17,13 +17,33 @@ import {
   LAB_COOKIE,
   ROLE_COOKIE,
   roleHome,
+  DEMO_COOKIE,
+  isDemo,
 } from "@/lib/role";
+import { rememberForDemo, resetDemoData, writeSource } from "@/lib/demo-mode";
 import { isBookable } from "@/lib/slots";
 
 export async function setRole(formData: FormData) {
   const role = formData.get("role") === "researcher" ? "researcher" : "company";
   (await cookies()).set(ROLE_COOKIE, role, { maxAge: 60 * 60 * 24 * 365 });
   redirect(roleHome[role]);
+}
+
+// Demo mode (build plan #4): turn it on before presenting, so everything done during the demo
+// can be reset afterwards. The banner shows while it's on.
+export async function setDemoMode(formData: FormData) {
+  const on = formData.get("demo") === "on";
+  const jar = await cookies();
+  if (on) jar.set(DEMO_COOKIE, "1", { maxAge: 60 * 60 * 12 });
+  else jar.delete(DEMO_COOKIE);
+  refresh();
+}
+
+// Delete everything created in demo mode and undo its changes (lib/demo-mode.ts).
+export async function resetDemo() {
+  if (!(await isDemo())) throw new Error("Demo mode is off.");
+  await resetDemoData();
+  refresh();
 }
 
 // Sign in as another company (on the company side) or another lab (on the researcher side).
@@ -49,6 +69,7 @@ export async function submitChallenge(input: {
 }): Promise<{ labs: Lab[] }> {
   if ((await getRole()) !== "company") throw new Error("Only a company can submit a challenge.");
   const companyId = await getCompanyId();
+  const source = await writeSource();
   const title = cleanText(input.problem);
   const goal = toLines(input.goal);
   const areas = input.researchAreas.map(cleanText).filter(Boolean).slice(0, 10);
@@ -72,16 +93,16 @@ export async function submitChallenge(input: {
       rows: [challenge],
     } = await client.query<{ id: string }>(
       `INSERT INTO challenges (company_id, title, engagement_type, goal, research_areas, tags,
-         constraints, duration, details)
-       VALUES ($1, $2, 'Pilot Project', $3, $4, $4, $5, $6, $7)
+         constraints, duration, details, source)
+       VALUES ($1, $2, 'Pilot Project', $3, $4, $4, $5, $6, $7, $8)
        RETURNING id`,
-      [companyId, title, goal, areas, constraints, constraints[0] ?? "", constraints.slice(0, 3)],
+      [companyId, title, goal, areas, constraints, constraints[0] ?? "", constraints.slice(0, 3), source],
     );
     for (const m of matched) {
       await client.query(
-        `INSERT INTO matches (challenge_id, lab_id, score, why_matched, shared_areas)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [challenge.id, m.lab.id, m.score, m.whyMatched, m.sharedAreas],
+        `INSERT INTO matches (challenge_id, lab_id, score, why_matched, shared_areas, source)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [challenge.id, m.lab.id, m.score, m.whyMatched, m.sharedAreas, source],
       );
     }
     await client.query("COMMIT");
@@ -112,6 +133,8 @@ async function ownMatchStatus(role: Role, matchId: string) {
 // The lab says yes to a challenge, which opens the conversation.
 export async function expressInterest(matchId: string) {
   if ((await getRole()) !== "researcher") throw new Error("Only the lab can express interest.");
+  if ((await ownMatchStatus("researcher", matchId)) !== "notified") return;
+  await rememberForDemo(pool, "match", matchId);
   await pool.query(
     `UPDATE matches SET status = 'interested', interested_at = now()
      WHERE id = $1 AND lab_id = $2 AND status = 'notified'`,
@@ -130,7 +153,12 @@ export async function sendMessage(matchId: string, body: string, as: string): Pr
   const role = await getRole();
   const status = await ownMatchStatus(role, matchId);
   if (!status || !isConversationOpen(status)) throw new Error("This conversation isn't open.");
-  await pool.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, $2, $3)`, [matchId, role, text]);
+  await pool.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, $2, $3, $4)`, [
+    matchId,
+    role,
+    text,
+    await writeSource(),
+  ]);
   refresh();
   return {};
 }
@@ -146,11 +174,18 @@ export async function sendIntroInvite(matchId: string, startsAt: string, as: str
 
   const client = await pool.connect();
   try {
+    const source = await writeSource();
     await client.query("BEGIN");
-    await client.query(`INSERT INTO intro_invites (match_id, starts_at) VALUES ($1, $2)`, [matchId, startsAt]);
-    await client.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, 'company', $2)`, [
+    await rememberForDemo(client, "match", matchId);
+    await client.query(`INSERT INTO intro_invites (match_id, starts_at, source) VALUES ($1, $2, $3)`, [
+      matchId,
+      startsAt,
+      source,
+    ]);
+    await client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, 'company', $2, $3)`, [
       matchId,
       `Intro call invite: ${formatSlot(startsAt)} · 30 minutes · Video call`,
+      source,
     ]);
     await client.query(`UPDATE matches SET status = 'intro_scheduled' WHERE id = $1`, [matchId]);
     await client.query("COMMIT");
@@ -182,9 +217,17 @@ export async function respondToInvite(
   if ((await getIdentity()) !== as || (await getRole()) !== "researcher") return { error: "role" };
   if (response !== "accepted" && response !== "declined") throw new Error("Unknown response.");
 
+  const labId = await getLabId();
+  const source = await writeSource();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const { rowCount: own } = await client.query(
+      `SELECT 1 FROM intro_invites i JOIN matches m ON m.id = i.match_id
+       WHERE i.id = $1 AND m.lab_id = $2 AND i.status = 'pending'`,
+      [inviteId, labId],
+    );
+    if (own) await rememberForDemo(client, "invite", inviteId);
     const {
       rows: [invite],
     } = await client.query<{ matchId: string; startsAt: Date }>(
@@ -193,12 +236,13 @@ export async function respondToInvite(
        WHERE i.id = $1 AND m.id = i.match_id AND m.lab_id = $3 AND i.status = 'pending'
          AND i.id = (SELECT id FROM intro_invites WHERE match_id = i.match_id ORDER BY created_at DESC LIMIT 1)
        RETURNING i.match_id AS "matchId", i.starts_at AS "startsAt"`,
-      [inviteId, response, await getLabId()],
+      [inviteId, response, labId],
     );
     if (invite) {
-      await client.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, 'researcher', $2)`, [
+      await client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, 'researcher', $2, $3)`, [
         invite.matchId,
         inviteReply(response, invite.startsAt),
+        source,
       ]);
     }
     await client.query("COMMIT");
@@ -224,6 +268,7 @@ export async function updateLabProfile(input: {
   const areas = input.areas.map(cleanText).filter(Boolean).slice(0, 10);
   const engagementTypes = input.engagementTypes.map(cleanText).filter(Boolean).slice(0, 10);
   if (!focus || areas.length === 0) throw new Error("Add a research focus and at least one area.");
+  await rememberForDemo(pool, "lab", await getLabId());
   await pool.query(`UPDATE labs SET focus = $2, areas = $3, capacity = $4, engagement_types = $5 WHERE id = $1`, [
     await getLabId(),
     focus,

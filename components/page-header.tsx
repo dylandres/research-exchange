@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Role } from "@/lib/demo-data";
 import { getCompanies, getLabs } from "@/lib/data";
-import { getCompanyId, getLabId, getRole } from "@/lib/role";
+import { getCompanyId, getLabId, getRole, isDemo } from "@/lib/role";
 import { AccountMenu, type Account } from "@/components/account-menu";
 import { RoleSwitcher } from "@/components/role-switcher";
 
@@ -18,7 +18,12 @@ const initials = (name: string) =>
 async function getAccounts(role: Role): Promise<{ current: Account | undefined; accounts: Account[] }> {
   const accounts: Account[] =
     role === "company"
-      ? (await getCompanies()).map((c) => ({ id: c.id, name: c.contact, subtitle: c.name, initials: initials(c.contact) }))
+      ? (await getCompanies()).map((c) => ({
+          id: c.id,
+          name: c.contact,
+          subtitle: c.name,
+          initials: initials(c.contact),
+        }))
       : (await getLabs()).map((l) => ({ id: l.id, name: l.lead, subtitle: l.name, initials: initials(l.lead) }));
   const id = role === "company" ? await getCompanyId() : await getLabId();
   return { current: accounts.find((a) => a.id === id), accounts };
@@ -32,7 +37,14 @@ async function HeaderControls() {
   return (
     <div className="flex shrink-0 items-center gap-4">
       <RoleSwitcher role={role} />
-      {current && <AccountMenu current={current} accounts={accounts} side={role === "company" ? "company" : "researcher"} />}
+      {current && (
+        <AccountMenu
+          current={current}
+          accounts={accounts}
+          side={role === "company" ? "company" : "researcher"}
+          demo={await isDemo()}
+        />
+      )}
     </div>
   );
 }

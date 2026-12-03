@@ -82,3 +82,18 @@ DO $$ BEGIN
     CHECK (status IN ('pending', 'accepted', 'declined'));
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+-- Dec 3: demo mode (build plan #4). Rows created while presenting are tagged 'demo', and the
+-- first demo change to an existing row saves what it was in demo_undo, so "Reset demo" can
+-- delete the demo rows and put everything else back without touching real activity.
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live';
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live';
+ALTER TABLE intro_invites ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live';
+
+CREATE TABLE IF NOT EXISTS demo_undo (
+  kind   text NOT NULL CHECK (kind IN ('match', 'invite', 'lab')),
+  row_id text NOT NULL,
+  prev   jsonb NOT NULL,
+  PRIMARY KEY (kind, row_id)
+);

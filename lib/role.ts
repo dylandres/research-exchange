@@ -6,6 +6,8 @@ import type { Role } from "@/lib/demo-data";
 export const ROLE_COOKIE = "rx-role";
 export const COMPANY_COOKIE = "rx-company";
 export const LAB_COOKIE = "rx-lab";
+// Set while presenting: writes are tagged so "Reset demo" can undo them (lib/demo-mode.ts).
+export const DEMO_COOKIE = "rx-demo";
 
 // Who you are until you pick someone else: Meridian Health and Dr. Morgan's lab.
 export const DEFAULT_COMPANY_ID = "meridian";
@@ -36,4 +38,8 @@ export async function getLabId() {
 export async function getIdentity() {
   const role = await getRole();
   return `${role}:${role === "company" ? await getCompanyId() : await getLabId()}`;
+}
+
+export async function isDemo() {
+  return (await cookies()).get(DEMO_COOKIE)?.value === "1";
 }

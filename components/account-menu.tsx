@@ -1,14 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
-import { setAccount } from "@/app/actions";
+import { Check, ChevronDown, Presentation } from "lucide-react";
+import { setAccount, setDemoMode } from "@/app/actions";
 
 export type Account = { id: string; name: string; subtitle: string; initials: string };
 
 // The avatar in the header. Clicking it lists the other demo accounts on the same side
 // (companies, or labs) and signs in as the one you pick.
-export function AccountMenu({ current, accounts, side }: { current: Account; accounts: Account[]; side: string }) {
+export function AccountMenu({
+  current,
+  accounts,
+  side,
+  demo,
+}: {
+  current: Account;
+  accounts: Account[];
+  side: string;
+  demo: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -77,6 +87,22 @@ export function AccountMenu({ current, accounts, side }: { current: Account; acc
               );
             })}
           </form>
+          {!demo && (
+            <form action={setDemoMode} className="mt-2 border-t border-zinc-100 pt-2">
+              <input type="hidden" name="demo" value="on" />
+              <button
+                type="submit"
+                role="menuitem"
+                className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50"
+              >
+                <Presentation className="size-4 text-zinc-500" />
+                <span className="leading-tight">
+                  <span className="block font-medium text-zinc-900">Start demo mode</span>
+                  <span className="block text-xs text-zinc-500">Presenting? Everything can be reset after.</span>
+                </span>
+              </button>
+            </form>
+          )}
         </div>
       )}
     </div>
