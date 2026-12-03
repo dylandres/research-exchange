@@ -54,8 +54,12 @@ test.describe("Company Profile", () => {
 
   test("requires saying what the company does", async ({ page }) => {
     await page.goto("/companies/meridian");
-    await page.locator("#about").fill("  ");
-    await expect(page.getByRole("button", { name: "Save Profile" })).toBeDisabled();
+    // Typing before the page hydrates is lost (flaky about 1 in 30 runs), so retry the typing until
+    // the form reacts. The assertion itself is unchanged.
+    await expect(async () => {
+      await page.locator("#about").fill("  ");
+      await expect(page.getByRole("button", { name: "Save Profile" })).toBeDisabled({ timeout: 1_000 });
+    }).toPass();
   });
 
   test("another company sees it read-only", async ({ page }) => {
