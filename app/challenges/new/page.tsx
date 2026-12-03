@@ -35,7 +35,7 @@ export default function SubmitChallengePage() {
   return (
     <>
       <PageHeader title="Submit a Research Challenge" />
-      <main className="p-8">
+      <main className="p-4 md:p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading...</p>}>
           <PrefilledForm>
             <div className="grid gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

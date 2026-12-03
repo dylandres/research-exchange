@@ -35,7 +35,7 @@ async function HeaderControls() {
   const { current, accounts } = await getAccounts(role);
 
   return (
-    <div className="flex shrink-0 items-center gap-4">
+    <div className="flex shrink-0 items-center gap-2 md:gap-4">
       <RoleSwitcher role={role} />
       {current && (
         <AccountMenu
@@ -60,7 +60,7 @@ async function RoleHeading({ byRole }: { byRole: Record<Role, Heading> }) {
 // Pass `title`, or `byRole` for a page whose heading depends on the role.
 export function PageHeader(props: Heading | { byRole: Record<Role, Heading> }) {
   return (
-    <header className="flex items-center justify-between gap-6 border-b border-zinc-200 bg-white px-8 py-5">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-zinc-200 bg-white px-4 py-4 md:flex-nowrap md:px-8 md:py-5">
       {"byRole" in props ? (
         <Suspense fallback={<div className="h-7" />}>
           <RoleHeading byRole={props.byRole} />

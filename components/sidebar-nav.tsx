@@ -33,13 +33,13 @@ export function SidebarNav({ role, badges, accountId }: { role: Role; badges: Ba
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
-    <nav className="flex flex-col gap-1">
+    <nav className="-mx-1 flex w-full gap-1 overflow-x-auto max-md:pb-1 md:mx-0 md:flex-col md:overflow-visible">
       {items.map(({ label, icon: Icon, href, badge }) => (
         <Link
           key={label}
           href={href}
           aria-current={href === active ? "page" : undefined}
-          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
+          className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm ${
             href === active ? "bg-brand-50 font-medium text-brand" : "text-zinc-700 hover:bg-zinc-100"
           }`}
         >

@@ -31,7 +31,7 @@ export function StepList({
   return (
     <ol
       aria-label="Progress"
-      className={`grid gap-4 ${compact ? "grid-cols-5" : "grid-cols-2 gap-6 sm:grid-cols-5 sm:gap-4"} ${className}`}
+      className={`grid ${compact ? "grid-cols-5 gap-1.5 sm:gap-4" : "grid-cols-2 gap-6 sm:grid-cols-5 sm:gap-4"} ${className}`}
     >
       {steps.map((step, i) => {
         const done = current !== undefined && i < current;
@@ -55,7 +55,7 @@ export function StepList({
               <span className={`h-0.5 flex-1 ${done ? "bg-emerald-600/60" : "bg-zinc-200"}`} />
             </div>
             <p
-              className={`${compact ? "mt-2" : "mt-3"} text-sm font-medium ${now || current === undefined ? "text-zinc-900" : done ? "text-zinc-700" : "text-zinc-500"}`}
+              className={`${compact ? "mt-2" : "mt-3"} text-sm font-medium ${compact ? "max-sm:text-[11px] max-sm:leading-tight" : ""} ${now || current === undefined ? "text-zinc-900" : done ? "text-zinc-700" : "text-zinc-500"}`}
             >
               {step.title}
             </p>

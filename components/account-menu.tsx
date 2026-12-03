@@ -46,7 +46,7 @@ export function AccountMenu({
         className="flex items-center gap-3 rounded-lg px-2 py-1 text-left hover:bg-zinc-100"
       >
         <Avatar initials={current.initials} />
-        <span className="whitespace-nowrap text-sm leading-tight">
+        <span className="whitespace-nowrap text-sm leading-tight max-sm:sr-only">
           <span className="block font-medium text-zinc-900">{current.name}</span>
           <span className="block text-xs text-zinc-500">{current.subtitle}</span>
         </span>

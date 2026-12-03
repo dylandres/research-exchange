@@ -12,7 +12,7 @@ export default function CompanyProfilePage({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHeader title="Company Profile" />
-      <main className="p-8">
+      <main className="p-4 md:p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading company...</p>}>
           <CompanyProfile params={params} />
         </Suspense>

@@ -14,7 +14,7 @@ async function RoleSidebarContent() {
       {/* data-side switches the accent color for the whole page (app/globals.css). */}
       <p
         data-side={role}
-        className="-mt-4 self-start rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand"
+        className="self-center rounded-full md:-mt-4 md:self-start bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand"
       >
         {role === "company" ? "Company" : "Researcher"}
       </p>
@@ -30,10 +30,10 @@ async function RoleSidebarContent() {
 
 export function Sidebar() {
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col gap-8 border-r border-zinc-200 bg-white px-4 py-6">
-      <Link href="/" className="px-3 text-lg font-bold leading-tight text-zinc-900">
-        Research
-        <br />
+    // Below md (phones) the sidebar is a top bar: logo and side on one row, the nav scrolling under them.
+    <aside className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 bg-white px-4 py-3 md:sticky md:top-0 md:h-screen md:w-64 md:flex-col md:flex-nowrap md:items-stretch md:gap-8 md:border-r md:border-b-0 md:py-6">
+      <Link href="/" className="text-lg font-bold leading-tight text-zinc-900 md:px-3">
+        Research <br className="max-md:hidden" />
         <span className="text-logo">Exchange</span>
       </Link>
 

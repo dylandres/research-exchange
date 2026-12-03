@@ -10,7 +10,7 @@ export default function NewMatchesPage() {
   return (
     <>
       <PageHeader title="New Matches" />
-      <main className="p-8">
+      <main className="p-4 md:p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading challenges...</p>}>
           <Recommendations />
         </Suspense>

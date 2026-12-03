@@ -11,7 +11,7 @@ export default function LabProfilePage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader title="Lab Profile" />
-      <main className="p-8">
+      <main className="p-4 md:p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading lab...</p>}>
           <LabProfile params={params} />
         </Suspense>

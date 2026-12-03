@@ -9,7 +9,7 @@ const options: { value: Role; label: string }[] = [
 export function RoleSwitcher({ role }: { role: Role }) {
   return (
     <form action={setRole} className="flex items-center gap-2 text-xs">
-      <span className="whitespace-nowrap font-medium uppercase tracking-wide text-zinc-400">Demo view</span>
+      <span className="whitespace-nowrap font-medium uppercase tracking-wide text-zinc-400 max-sm:hidden">Demo view</span>
       <div className="flex rounded-lg bg-zinc-100 p-0.5">
         {options.map(({ value, label }) => (
           <button
