@@ -5,13 +5,14 @@ import { CollaborationSteps } from "@/components/collaboration-steps";
 import { PageHeader } from "@/components/page-header";
 import { getLab, getRecommendations } from "@/lib/data";
 import { getLabId } from "@/lib/role";
+import { PageSkeleton } from "@/components/skeleton";
 
 export default function NewMatchesPage() {
   return (
     <>
       <PageHeader title="New Matches" />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading challenges...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading challenges" />}>
           <Recommendations />
         </Suspense>
       </main>

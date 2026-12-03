@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { AdminSignIn, ReviewCard, ReviewToggle, SignOutButton } from "@/components/admin-console";
 import { adminConfigured, isAdmin } from "@/lib/admin";
 import { getReviewInbox } from "@/lib/data";
+import { PageSkeleton } from "@/components/skeleton";
 
 // The matchmaker console (build plan #7): the team reviews new challenges and picks the labs
 // that see them. Behind ADMIN_PASSCODE; not in the sidebar.
@@ -12,7 +13,7 @@ export default function AdminPage() {
     <>
       <PageHeader title="Matchmaker" />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading console...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading console" />}>
           <Console />
         </Suspense>
       </main>

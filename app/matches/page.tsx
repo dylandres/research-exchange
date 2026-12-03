@@ -6,6 +6,7 @@ import { getCompanyMatches, getLabConversations, type MatchSummary } from "@/lib
 import type { MatchStatus } from "@/lib/demo-data";
 import { matchLabel } from "@/lib/pipeline";
 import { getRole } from "@/lib/role";
+import { PageSkeleton } from "@/components/skeleton";
 
 const statusColors: Record<MatchStatus, string> = {
   suggested: "bg-amber-50 text-amber-700",
@@ -26,7 +27,7 @@ export default function MatchesPage() {
         }}
       />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading matches...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading matches" />}>
           <MatchList />
         </Suspense>
       </main>

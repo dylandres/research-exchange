@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitChallenge } from "@/components/submit-challenge";
 import { challenges, engagementTypes, intakeExamples, researchAreas } from "@/lib/demo-data";
 import { getCompanyId } from "@/lib/role";
+import { PageSkeleton } from "@/components/skeleton";
 
 // The form starts with the signed-in company's example challenge from the seed data (Meridian
 // Health's by default). Submitting saves a new one.
@@ -36,7 +37,7 @@ export default function SubmitChallengePage() {
     <>
       <PageHeader title="Submit a Research Challenge" />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading form" layout="split" />}>
           <PrefilledForm>
             <div className="grid gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <CollaborationSteps

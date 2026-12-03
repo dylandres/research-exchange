@@ -19,6 +19,7 @@ import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
 import { formatDay, formatTime } from "@/lib/format";
 import { CALL_MINUTES } from "@/lib/pipeline";
 import { getIdentity, getRole } from "@/lib/role";
+import { PageSkeleton } from "@/components/skeleton";
 
 const toSlot = (iso: string): Slot => ({ id: iso, day: formatDay(iso), time: `${formatTime(iso)} ET` });
 const toInvite = (invite: Awaited<ReturnType<typeof getLatestInvite>>): Invite | null =>
@@ -61,7 +62,7 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
         }}
       />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading match...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading match" layout="split" />}>
           <RoleMatch params={params} />
         </Suspense>
       </main>

@@ -6,13 +6,14 @@ import { LabProfileForm } from "@/components/lab-profile-form";
 import { getLab } from "@/lib/data";
 import { engagementTypes, researchAreas } from "@/lib/demo-data";
 import { getLabId, getRole } from "@/lib/role";
+import { PageSkeleton } from "@/components/skeleton";
 
 export default function LabProfilePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <PageHeader title="Lab Profile" />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading lab...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading lab" layout="split" />}>
           <LabProfile params={params} />
         </Suspense>
       </main>

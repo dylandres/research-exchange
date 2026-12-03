@@ -6,6 +6,7 @@ import { CompanyProfileForm } from "@/components/company-profile-form";
 import { getCompanyProfile } from "@/lib/data";
 import { companyStages, engagementTypes } from "@/lib/demo-data";
 import { getCompanyId, getRole } from "@/lib/role";
+import { PageSkeleton } from "@/components/skeleton";
 
 // What a company tells labs about itself (build plan #9b). Labs see it before saying yes.
 export default function CompanyProfilePage({ params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +14,7 @@ export default function CompanyProfilePage({ params }: { params: Promise<{ id: s
     <>
       <PageHeader title="Company Profile" />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading company...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading company" layout="split" />}>
           <CompanyProfile params={params} />
         </Suspense>
       </main>

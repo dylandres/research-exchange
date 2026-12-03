@@ -6,6 +6,7 @@ import { AdminSignIn } from "@/components/admin-console";
 import { adminConfigured, isAdmin } from "@/lib/admin";
 import { getFunnelCounts } from "@/lib/data";
 import { buildMetrics, formatRate, type MetricStatus } from "@/lib/metrics";
+import { PageSkeleton } from "@/components/skeleton";
 
 // Experiment metrics (build plan #8): the funnel from live activity, against the team's thresholds.
 export default function MetricsPage() {
@@ -13,7 +14,7 @@ export default function MetricsPage() {
     <>
       <PageHeader title="Experiment Metrics" />
       <main className="p-4 md:p-8">
-        <Suspense fallback={<p className="text-sm text-zinc-500">Loading metrics...</p>}>
+        <Suspense fallback={<PageSkeleton label="Loading metrics" />}>
           <Metrics />
         </Suspense>
       </main>

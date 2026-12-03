@@ -23,3 +23,19 @@ test("pages have an icon and a link preview image", async ({ page, request }) =>
   expect(image.status()).toBe(200);
   expect(image.headers()["content-type"]).toBe("image/png");
 });
+
+// New Dec 3 (build plan #12): pages stream in behind skeleton cards shaped like the page,
+// not a "Loading..." line.
+test("pages load behind skeleton cards", async ({ request }) => {
+  for (const [path, label] of [
+    ["/challenges/new", "Loading form"],
+    ["/matches", "Loading matches"],
+    ["/matches/m1", "Loading match"],
+    ["/labs/ct-applied-ai", "Loading lab"],
+    ["/companies/meridian", "Loading company"],
+  ]) {
+    const html = await (await request.get(path)).text();
+    expect(html, path).toContain(`aria-label="${label}"`);
+    expect(html, path).not.toContain(`${label}...`);
+  }
+});
