@@ -97,6 +97,8 @@ describe("after the intro call", () => {
     expect(matchLabel("company", "scoping")).toBe("Scoping");
     expect(matchLabel("researcher", "closed")).toBe("Closed");
     expect(matchLabel("company", "intro_scheduled", "accepted", true)).toBe("How did the call go?");
+    // New Dec 3 (#16 part B): a scoping match waiting for your signature.
+    expect(matchLabel("researcher", "scoping", "accepted", false, true)).toBe("Sign the NDA");
   });
 
   it("keeps the chat open in scoping and read-only once closed", () => {

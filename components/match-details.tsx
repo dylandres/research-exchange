@@ -39,6 +39,7 @@ type Props = {
   invite: Invite | null; // the latest invite sent, if any, and the lab's answer
   callEnded: boolean; // the booked call is over (build plan #16 part A)
   outcomes: Partial<Record<Role, CallOutcome>>; // how each side said the call went
+  ndaSigned?: boolean; // both sides signed the NDA (build plan #16 part B)
   // Server-rendered pieces: the top card's content, links beside it, and cards below it.
   // What the quick replies need to write a real draft (lib/quick-replies.ts).
   replyContext: Omit<ReplyContext, "viewer" | "to" | "invite">;
@@ -59,6 +60,7 @@ export function MatchDetails({
   invite,
   callEnded,
   outcomes: savedOutcomes,
+  ndaSigned = false,
   replyContext,
   summary,
   links,
@@ -160,7 +162,13 @@ export function MatchDetails({
   const steps = pipelineSteps.map((s, i) => ({
     title: s.title,
     description:
-      i === 2 && (open || status === "closed") ? callNote : i === 3 && status === "scoping" ? "NDA and scope next" : "",
+      i === 2 && (open || status === "closed")
+        ? callNote
+        : i === 3 && status === "scoping"
+          ? ndaSigned
+            ? "NDA signed · scope next"
+            : "NDA and scope next"
+          : "",
   }));
 
   const banner =
@@ -310,7 +318,9 @@ export function MatchDetails({
               </div>
               <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
                 <Lock className="size-3.5 shrink-0" />
-                Keep messages to the problem statement. Share data only after an NDA is signed.
+                {ndaSigned
+                  ? "The NDA is signed. You can discuss data details here."
+                  : "Keep messages to the problem statement. Share data only after an NDA is signed."}
               </p>
             </form>
           ) : status === "closed" ? (
@@ -350,10 +360,7 @@ export function MatchDetails({
           ) : status === "scoping" ? (
             <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
               <CheckCircle2 className="size-5 shrink-0 fill-emerald-600 text-white" />
-              <span>
-                You both chose to continue. Next is scoping: an NDA and a written plan with milestones. Use the chat to
-                agree on the first steps.
-              </span>
+              <span>You both chose to continue. Next: sign the NDA, then agree on a written plan with milestones.</span>
             </p>
           ) : afterCall ? (
             <div className="mt-3 flex flex-col gap-3 text-sm">

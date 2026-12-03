@@ -51,8 +51,15 @@ export const statusLabels: Record<Role, Record<MatchStatus, string>> = {
 export type CallStatus = "pending" | "accepted" | "declined";
 
 // List label for a match: its status, refined by the answer to the latest invite.
-export function matchLabel(role: Role, status: MatchStatus, call?: CallStatus | null, needsAnswer = false) {
+export function matchLabel(
+  role: Role,
+  status: MatchStatus,
+  call?: CallStatus | null,
+  needsAnswer = false,
+  ndaToSign = false,
+) {
   if (needsAnswer) return "How did the call go?";
+  if (ndaToSign) return "Sign the NDA";
   if (status === "intro_scheduled" && call === "accepted") return "Intro call booked";
   if (status === "intro_scheduled" && call === "declined")
     return role === "company" ? "New time requested" : "You asked for another time";

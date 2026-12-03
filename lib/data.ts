@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { pool } from "@/lib/db";
 import type { FunnelCounts } from "@/lib/metrics";
+import type { DataDetails, Signatures } from "@/lib/nda";
 import type { CallOutcome, CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
@@ -23,6 +24,9 @@ const needsAnswer = (side: "company" | "researcher") => `(m.status = 'intro_sche
   AND (SELECT starts_at FROM intro_invites WHERE match_id = m.id ORDER BY created_at DESC LIMIT 1)
     + interval '30 minutes' <= now()
   AND NOT EXISTS (SELECT 1 FROM call_outcomes o WHERE o.match_id = m.id AND o.side = '${side}'))`;
+// True when the match is in scoping and this side hasn't signed the NDA (build plan #16 part B).
+const ndaToSign = (side: "company" | "researcher") => `(m.status = 'scoping'
+  AND NOT EXISTS (SELECT 1 FROM nda_signatures n WHERE n.match_id = m.id AND n.side = '${side}'))`;
 const matchColumns = `m.id, m.challenge_id AS "challengeId", m.lab_id AS "labId", m.score, m.status,
   m.why_matched AS "whyMatched", m.shared_areas AS "sharedAreas"`;
 const labColumns = `l.id, l.name, l.lead, l.lead_title AS "leadTitle", l.institution, l.areas, l.focus,
@@ -66,11 +70,12 @@ export async function getBadgeCounts(role: "company" | "researcher") {
         `SELECT count(*)::int AS main, 0 AS conversations
          FROM matches m JOIN challenges c ON c.id = m.challenge_id
          WHERE c.company_id = $1 AND (m.status = 'interested'
-           OR (m.status = 'intro_scheduled' AND ${latestCall} = 'declined') OR ${needsAnswer("company")})`
+           OR (m.status = 'intro_scheduled' AND ${latestCall} = 'declined') OR ${needsAnswer("company")}
+           OR ${ndaToSign("company")})`
       : // New Matches: unanswered challenges. Conversations: invites, or calls to say how they went.
         `SELECT count(*) FILTER (WHERE m.status = 'notified')::int AS main,
            count(*) FILTER (WHERE (m.status = 'intro_scheduled' AND ${latestCall} = 'pending')
-             OR ${needsAnswer("researcher")})::int AS conversations
+             OR ${needsAnswer("researcher")} OR ${ndaToSign("researcher")})::int AS conversations
          FROM matches m WHERE m.lab_id = $1`,
     [role === "company" ? await getCompanyId() : await getLabId()],
   );
@@ -127,6 +132,7 @@ export async function getCompanyMatch(matchId: string) {
 export type MatchSummary = Match & {
   callStatus: CallStatus | null;
   needsAnswer: boolean;
+  ndaToSign: boolean;
   challengeTitle: string;
   labName: string;
   labLead: string;
@@ -139,7 +145,8 @@ export async function getCompanyMatches() {
   return query<MatchSummary>(
     `SELECT ${matchColumns}, c.title AS "challengeTitle", l.name AS "labName", l.lead AS "labLead",
        (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
-       ${latestCall} AS "callStatus", ${needsAnswer("company")} AS "needsAnswer"
+       ${latestCall} AS "callStatus", ${needsAnswer("company")} AS "needsAnswer",
+       ${ndaToSign("company")} AS "ndaToSign"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN labs l ON l.id = m.lab_id
@@ -173,6 +180,7 @@ export async function getLabMatch(matchId: string) {
 export type ConversationSummary = Match & {
   callStatus: CallStatus | null;
   needsAnswer: boolean;
+  ndaToSign: boolean;
   challengeTitle: string;
   companyName: string;
   companyInitial: string;
@@ -187,7 +195,8 @@ export async function getLabConversations() {
     `SELECT ${matchColumns}, c.title AS "challengeTitle", co.name AS "companyName",
        co.initial AS "companyInitial", co.color AS "companyColor", co.contact,
        (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
-       ${latestCall} AS "callStatus", ${needsAnswer("researcher")} AS "needsAnswer"
+       ${latestCall} AS "callStatus", ${needsAnswer("researcher")} AS "needsAnswer",
+       ${ndaToSign("researcher")} AS "ndaToSign"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
@@ -302,4 +311,24 @@ export async function getFunnelCounts(): Promise<FunnelCounts> {
        (SELECT count(*) FROM call_outcomes WHERE source = 'live' AND choice = 'continue')::int AS "callsContinued"`,
   );
   return row;
+}
+
+// The NDA signatures and the data details for one match (build plan #16 part B). Callers must
+// already have checked the match is the viewer's.
+export async function getNdaState(matchId: string): Promise<{ signatures: Signatures; data: DataDetails }> {
+  const [signatures, [data]] = await Promise.all([
+    query<{ side: "company" | "researcher"; name: string; signedAt: string }>(
+      `SELECT side, name, signed_at AS "signedAt" FROM nda_signatures WHERE match_id = $1`,
+      [matchId],
+    ),
+    query<DataDetails>(
+      `SELECT data_what AS what, data_format AS format, data_size AS size, data_access AS access
+       FROM matches WHERE id = $1`,
+      [matchId],
+    ),
+  ]);
+  return {
+    signatures: Object.fromEntries(signatures.map(({ side, ...sig }) => [side, sig])),
+    data: data ?? { what: "", format: "", size: "", access: "" },
+  };
 }

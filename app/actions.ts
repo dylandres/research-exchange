@@ -41,6 +41,7 @@ import {
 } from "@/lib/role";
 import { rememberForDemo, resetDemoData, writeSource } from "@/lib/demo-mode";
 import { isBookable } from "@/lib/slots";
+import { canShareData, signedMessage, type DataDetails } from "@/lib/nda";
 import { ADMIN_COOKIE, adminToken, isAdmin, reviewEnabled } from "@/lib/admin";
 
 export async function setRole(formData: FormData) {
@@ -528,4 +529,57 @@ export async function recordCallOutcome(
 export async function logEvent(kind: "intake_started") {
   if (kind !== "intake_started") return;
   await pool.query(`INSERT INTO events (kind, source) VALUES ($1, $2)`, [kind, await writeSource()]);
+}
+
+// ---- NDA and data details (build plan #16 part B) ----
+
+// Records one side's "I agree" with their name. Only in scoping, once per side.
+export async function signNda(matchId: string, name: string, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as) return { error: "role" };
+  const role = await getRole();
+  const signer = cleanText(name);
+  if (!signer) throw new Error("Type your name to sign.");
+  if ((await ownMatchStatus(role, matchId)) !== "scoping") throw new Error("The NDA comes after both sides continue.");
+  const source = await writeSource();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rowCount } = await client.query(
+      `INSERT INTO nda_signatures (match_id, side, name, source) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+      [matchId, role, signer, source],
+    );
+    if (rowCount) {
+      await client.query(`INSERT INTO messages (match_id, sender, body, source) VALUES ($1, $2, $3, $4)`, [
+        matchId,
+        role,
+        signedMessage(signer),
+        source,
+      ]);
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  refresh();
+  return {};
+}
+
+// The company shares data details with this lab, once both sides signed the NDA.
+export async function saveDataDetails(matchId: string, details: DataDetails, as: string): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "company") return { error: "role" };
+  const status = await ownMatchStatus("company", matchId);
+  const { rows } = await pool.query<{ side: Role }>(`SELECT side FROM nda_signatures WHERE match_id = $1`, [matchId]);
+  const signatures = Object.fromEntries(rows.map((r) => [r.side, { name: "", signedAt: "" }]));
+  if (!status || !canShareData(status, signatures))
+    throw new Error("Data details unlock once both sides sign the NDA.");
+  await rememberForDemo(pool, "match", matchId);
+  await pool.query(
+    `UPDATE matches SET data_what = $2, data_format = $3, data_size = $4, data_access = $5 WHERE id = $1`,
+    [matchId, cleanText(details.what), cleanText(details.format), cleanText(details.size), cleanText(details.access)],
+  );
+  refresh();
+  return {};
 }

@@ -154,3 +154,18 @@ CREATE TABLE IF NOT EXISTS events (
   source     text NOT NULL DEFAULT 'live',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Dec 3: the NDA (build plan #16 part B). A recorded "I agree" per side, not a legal e-signature.
+CREATE TABLE IF NOT EXISTS nda_signatures (
+  match_id  text NOT NULL REFERENCES matches (id) ON DELETE CASCADE,
+  side      text NOT NULL CHECK (side IN ('company', 'researcher')),
+  name      text NOT NULL,
+  source    text NOT NULL DEFAULT 'live',
+  signed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, side)
+);
+-- Data details the company shares with this lab once both sides signed.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_what text NOT NULL DEFAULT '';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_format text NOT NULL DEFAULT '';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_size text NOT NULL DEFAULT '';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS data_access text NOT NULL DEFAULT '';

@@ -69,8 +69,12 @@ test.describe("Lab Profile editing (researcher)", () => {
 
   test("requires a focus and at least one area", async ({ page }) => {
     const save = page.getByRole("button", { name: "Save Profile" });
-    await page.locator("#focus").fill(" ");
-    await expect(save).toBeDisabled();
+    // Typing before the page hydrates is lost (flaky about 1 in 30 runs), so retry the typing until
+    // the form reacts. The assertion itself is unchanged.
+    await expect(async () => {
+      await page.locator("#focus").fill(" ");
+      await expect(save).toBeDisabled({ timeout: 1_000 });
+    }).toPass();
     await page.locator("#focus").fill("Something");
     for (const area of ["Machine Learning", "Medical Imaging", "Model Interpretability", "Robustness"]) {
       await page.getByRole("button", { name: `Remove ${area}` }).click();

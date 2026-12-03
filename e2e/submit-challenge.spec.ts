@@ -19,8 +19,11 @@ test.describe("Submit a Research Challenge", () => {
     const submit = page.getByRole("button", { name: "Next: Resources" });
     await expect(submit).toBeEnabled();
 
-    await page.locator("#problem").fill("");
-    await expect(submit).toBeDisabled();
+    // Retry the first typing until the page has hydrated (typing before that is lost).
+    await expect(async () => {
+      await page.locator("#problem").fill("");
+      await expect(submit).toBeDisabled({ timeout: 1_000 });
+    }).toPass();
     await page.locator("#problem").fill("A problem");
     await expect(submit).toBeEnabled();
 

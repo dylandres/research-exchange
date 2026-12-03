@@ -90,7 +90,7 @@ async function MatchList() {
                           {match.score}% match
                         </span>
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[match.status]}`}>
-                          {matchLabel("company", match.status, match.callStatus, match.needsAnswer)}
+                          {matchLabel("company", match.status, match.callStatus, match.needsAnswer, match.ndaToSign)}
                         </span>
                       </div>
                       <p className="text-sm text-zinc-500">{match.labLead}</p>
@@ -146,7 +146,7 @@ async function ConversationList() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium text-zinc-900">{c.challengeTitle}</p>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[c.status]}`}>
-                    {matchLabel("researcher", c.status, c.callStatus, c.needsAnswer)}
+                    {matchLabel("researcher", c.status, c.callStatus, c.needsAnswer, c.ndaToSign)}
                   </span>
                 </div>
                 <p className="text-sm text-zinc-500">Conversation with {c.contact}</p>

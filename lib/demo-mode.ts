@@ -16,7 +16,8 @@ export async function writeSource() {
 }
 
 const snapshots = {
-  match: `SELECT 'match', id, jsonb_build_object('status', status, 'interested_at', interested_at)
+  match: `SELECT 'match', id, jsonb_build_object('status', status, 'interested_at', interested_at,
+            'data_what', data_what, 'data_format', data_format, 'data_size', data_size, 'data_access', data_access)
           FROM matches WHERE id = $1`,
   invite: `SELECT 'invite', id, jsonb_build_object('status', status, 'responded_at', responded_at)
            FROM intro_invites WHERE id = $1`,
@@ -39,7 +40,9 @@ export async function resetDemoData() {
   try {
     await client.query("BEGIN");
     await client.query(`UPDATE matches m SET status = u.prev->>'status',
-        interested_at = (u.prev->>'interested_at')::timestamptz
+        interested_at = (u.prev->>'interested_at')::timestamptz,
+        data_what = coalesce(u.prev->>'data_what', ''), data_format = coalesce(u.prev->>'data_format', ''),
+        data_size = coalesce(u.prev->>'data_size', ''), data_access = coalesce(u.prev->>'data_access', '')
       FROM demo_undo u WHERE u.kind = 'match' AND u.row_id = m.id`);
     await client.query(`UPDATE intro_invites i SET status = u.prev->>'status',
         responded_at = (u.prev->>'responded_at')::timestamptz
@@ -56,6 +59,7 @@ export async function resetDemoData() {
       FROM demo_undo u WHERE u.kind = 'company' AND u.row_id = c.id`);
     await client.query(`DELETE FROM messages WHERE source = 'demo'`);
     await client.query(`DELETE FROM call_outcomes WHERE source = 'demo'`);
+    await client.query(`DELETE FROM nda_signatures WHERE source = 'demo'`);
     await client.query(`DELETE FROM intro_invites WHERE source = 'demo'`);
     // Deleting a demo challenge also deletes its matches, messages and invites (ON DELETE CASCADE).
     await client.query(`DELETE FROM challenges WHERE source = 'demo'`);

@@ -12,12 +12,16 @@ import {
   getLab,
   getLabMatch,
   getCallOutcomes,
+  getCompany,
   getLatestInvite,
+  getNdaState,
   getMessages,
 } from "@/lib/data";
 import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
 import { formatDay, formatTime } from "@/lib/format";
+import { ndaSigned } from "@/lib/nda";
 import { CALL_MINUTES } from "@/lib/pipeline";
+import { NdaCard } from "@/components/nda-card";
 import { getIdentity, getRole } from "@/lib/role";
 import { PageSkeleton } from "@/components/skeleton";
 
@@ -90,7 +94,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
   const match = await getCompanyMatch(id);
   if (!match) notFound();
 
-  const [lab, challenge, messages, slots, calendar, invite, outcomes] = await Promise.all([
+  const [lab, challenge, messages, slots, calendar, invite, outcomes, nda] = await Promise.all([
     getLab(match.labId),
     getChallenge(match.challengeId),
     getMessages(match.id),
@@ -98,7 +102,9 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
     getIntroCallCalendar(),
     getLatestInvite(match.id),
     getCallOutcomes(match.id),
+    getNdaState(match.id),
   ]);
+  const company = await getCompany(challenge.companyId);
 
   return (
     <>
@@ -126,6 +132,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
         invite={toInvite(invite)}
         callEnded={callEnded(invite)}
         outcomes={outcomes}
+        ndaSigned={ndaSigned(nda.signatures)}
         replyContext={{ challengeTitle: challenge.title, constraints: challenge.constraints, relevantWork: [] }}
         summary={<LabSummary lab={lab} score={match.score} />}
         links={
@@ -137,6 +144,17 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
           </Link>
         }
       >
+        {match.status === "scoping" && (
+          <NdaCard
+            matchId={match.id}
+            viewer="company"
+            identity={identity}
+            viewerName={company?.contact ?? ""}
+            counterpart={shortName(lab.lead)}
+            signatures={nda.signatures}
+            data={nda.data}
+          />
+        )}
         <WhyMatched lab={lab} match={match} />
       </MatchDetails>
     </>
@@ -148,11 +166,12 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
   if (!found) notFound();
   const { match, challenge, company } = found;
 
-  const [messages, invite, lab, outcomes] = await Promise.all([
+  const [messages, invite, lab, outcomes, nda] = await Promise.all([
     getMessages(match.id),
     getLatestInvite(match.id),
     getLab(match.labId),
     getCallOutcomes(match.id),
+    getNdaState(match.id),
   ]);
 
   return (
@@ -176,6 +195,7 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         invite={toInvite(invite)}
         callEnded={callEnded(invite)}
         outcomes={outcomes}
+        ndaSigned={ndaSigned(nda.signatures)}
         links={
           <Link
             href={`/companies/${company.id}`}
@@ -191,6 +211,17 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         }}
         summary={<ChallengeSummary challenge={challenge} company={company} score={match.score} />}
       >
+        {match.status === "scoping" && (
+          <NdaCard
+            matchId={match.id}
+            viewer="researcher"
+            identity={identity}
+            viewerName={lab.lead}
+            counterpart={shortName(company.contact)}
+            signatures={nda.signatures}
+            data={nda.data}
+          />
+        )}
         <ChallengeDetails challenge={challenge} match={match} />
       </MatchDetails>
     </>

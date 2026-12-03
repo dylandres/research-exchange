@@ -61,7 +61,9 @@ test("both sides continue and the match moves to scoping", async ({ page, browse
   // The chat stays open in scoping.
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   await page.goto("/matches");
-  await expect(page.getByRole("listitem").filter({ hasText: "Applied AI Lab" })).toContainText("Scoping");
+  // Changed Dec 3 (#16 part B): a scoping match the company hasn't signed the NDA for is labelled
+  // "Sign the NDA" (it was "Scoping").
+  await expect(page.getByRole("listitem").filter({ hasText: "Applied AI Lab" })).toContainText("Sign the NDA");
   await lab.close();
 });
 
