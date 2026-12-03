@@ -12,28 +12,28 @@ Source material (decks, docs, experiment sheets) is in the team Google Drive und
 
 ## Current scope
 
-A working demo of the Maker Day 2 mockups, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the demo company (Meridian Health) and the demo lab (Dr. Alex Morgan's Applied AI Lab). Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
+A working demo, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the company and researcher side, and the avatar menu signs in as any of the 3 seed companies or 3 seed labs (default: Meridian Health and Dr. Alex Morgan's Applied AI Lab). Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
 
-Status:
+Screens (no longer tied to the mockups; each page does one job):
 
-1. Done: app shell, sidebar, role switcher, seed data.
-2. Done: Submit a Research Challenge (company), `/challenges/new`.
-3. Done: Browse Research Challenges (researcher), `/challenges`.
-4. Done: Match Details (company view: chat, why matched, intro-call slots), `/matches`. The researcher view of a match isn't built.
-
-Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
+- **Company:** New Challenge (`/challenges/new`, submit), My Challenges (`/matches`, each challenge with its labs and their status), Match Details (`/matches/[id]`).
+- **Researcher:** New Matches (`/challenges`, challenges the lab hasn't answered), Conversations (`/matches`), Conversation (`/matches/[id]`), Lab Profile (`/labs/[id]`, editable and saved).
+- **Both sides** follow the same steps, from `lib/pipeline.ts`: Matched → Interested → Intro Call → Scoping → Project. The match's status decides the step. Chat and invites stay locked until the lab says yes, and the server actions enforce that. Every page polls with `router.refresh()` every 3 seconds while visible (`components/auto-refresh.tsx`, mounted in the sidebar; no websockets). Message and invite actions take the role the page was shown as and refuse if the cookie changed, because tabs in one browser share the role.
+- **Sidebar** lists only built screens. Badges count what needs the user: for the company, labs that said yes and are waiting; for the researcher, unanswered challenges.
+- **Not built:** accepting an invite in the app (needs a schema change), accounts, NDA, notifications.
 
 ## Code map
 
 - `db/schema.sql`: the tables. `scripts/db-setup.ts` applies it and loads the seed rows (`npm run db:setup` keeps existing rows; `npm run db:reset` deletes ALL rows first).
-- `lib/demo-data.ts`: types, form options (research areas, engagement types, steps), the demo users, and the seed rows. Pages don't read the seed arrays; they read the database.
+- `lib/demo-data.ts`: types, form options (research areas, engagement types), the demo users, and the seed rows. A unit test checks that every seed match's shared areas are really shared. Pages don't read the seed arrays; they read the database.
 - `lib/db.ts` (connection pool) and `lib/data.ts` (all reads). Every read calls `connection()`, so it runs per request and must sit inside `<Suspense>`.
-- `app/actions.ts`: server actions for every write (`submitChallenge`, `expressInterest`, `sendMessage`, `sendIntroInvite`). They call `refresh()` so the page re-reads. Clients use `useOptimistic` to show changes immediately.
+- `app/actions.ts`: server actions for every write (`submitChallenge`, `expressInterest`, `sendMessage`, `sendIntroInvite`, `updateLabProfile`). Each checks the role from the cookie and that the match belongs to that side; never trust a role or sender sent from the browser. They call `refresh()` so the page re-reads. Clients use `useOptimistic` to show changes immediately.
+- `lib/pipeline.ts`: the shared steps, which step a status is on, and status labels per side. `lib/slots.ts`: intro-call times.
 - `lib/matching.ts`: pure rules for submitting a challenge (text cleanup, which labs match, scores). Matching is a research-area overlap: score 70 + 10 per shared area, max 95. The team still matches by hand.
-- `lib/role.ts`: the demo role lives in the `rx-role` cookie, which only the `setRole` server action sets.
+- `lib/role.ts`: who you are lives in cookies: `rx-role` (side), `rx-company` and `rx-lab` (which account on each side, default Meridian and Dr. Morgan's lab). Only the `setRole` and `setAccount` server actions set them. Reads and actions use `getCompanyId()` / `getLabId()`; there are no hard-coded demo ids. `getIdentity()` (e.g. `company:meridian`) is how tabs notice a switch made in another tab.
 - `next.config.ts`: redirects `/` to the role's home screen based on the cookie.
-- `components/`: `sidebar`, `sidebar-nav`, `page-header`, `role-switcher`, and `coming-soon` (a placeholder for unbuilt screens).
-- Screens are a server page that loads data plus a client component for the interactive part (`submit-challenge`, `browse-challenges`, `match-details`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
+- `components/`: `sidebar`, `sidebar-nav`, `page-header` (pass `byRole` when the heading depends on the role), `role-switcher`, `account-menu`, `auto-refresh`.
+- Screens are a server page that loads data plus a client component for the interactive part (`submit-challenge`, `browse-challenges` (New Matches), `match-details` (used by both sides), `lab-profile-form`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
 - Styling: Tailwind v4. Brand colors are defined in `app/globals.css` (`brand`, `brand-50`) and icons come from `lucide-react`.
 
 ## Gotchas
