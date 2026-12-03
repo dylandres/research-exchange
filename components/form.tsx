@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { MAX_LENGTH } from "@/lib/matching";
 
 // Form pieces shared by the company and researcher screens.
 
-export const MAX_LENGTH = 500;
+export { MAX_LENGTH };
 
 export const inputClass =
   "w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/15";
