@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, FlaskConical } from "lucide-react";
-import { MatchDetails, type ChatMessage, type Slot } from "@/components/match-details";
+import { MatchDetails, type ChatMessage, type Invite, type Slot } from "@/components/match-details";
 import { PageHeader } from "@/components/page-header";
 import { getCompanyMatch, getIntroCallSlots, getLab, getLabMatch, getLatestInvite, getMessages } from "@/lib/data";
 import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
@@ -10,6 +10,8 @@ import { formatDay, formatTime } from "@/lib/format";
 import { getIdentity, getRole } from "@/lib/role";
 
 const toSlot = (iso: string): Slot => ({ id: iso, day: formatDay(iso), time: `${formatTime(iso)} ET` });
+const toInvite = (invite: Awaited<ReturnType<typeof getLatestInvite>>): Invite | null =>
+  invite ? { ...toSlot(invite.startsAt), inviteId: invite.id, status: invite.status } : null;
 const initials = (name: string) =>
   name
     .replace(/^(Dr\.|Prof\.)\s+/, "")
@@ -97,7 +99,7 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
         }}
         messages={toChat(messages)}
         slots={slots.map(toSlot)}
-        invite={invite ? toSlot(invite) : null}
+        invite={toInvite(invite)}
         summary={<LabSummary lab={lab} score={match.score} />}
         links={
           <Link
@@ -138,7 +140,7 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         }}
         messages={toChat(messages)}
         slots={[]}
-        invite={invite ? toSlot(invite) : null}
+        invite={toInvite(invite)}
         summary={<ChallengeSummary challenge={challenge} company={company} score={match.score} />}
       >
         <ChallengeDetails challenge={challenge} match={match} />
@@ -200,7 +202,15 @@ function ChallengeSummary({ challenge, company, score }: { challenge: Challenge;
   );
 }
 
-function DetailRows({ title, subtitle, rows }: { title: string; subtitle: string; rows: { label: string; value: ReactNode }[] }) {
+function DetailRows({
+  title,
+  subtitle,
+  rows,
+}: {
+  title: string;
+  subtitle: string;
+  rows: { label: string; value: ReactNode }[];
+}) {
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-6">
       <h2 className="text-lg font-semibold text-zinc-900">{title}</h2>
@@ -269,4 +279,3 @@ function ChallengeDetails({ challenge, match }: { challenge: Challenge; match: M
     />
   );
 }
-

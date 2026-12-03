@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { getBadgeCount } from "@/lib/data";
+import { getBadgeCounts } from "@/lib/data";
 import { getIdentity, getLabId, getRole } from "@/lib/role";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { SidebarNav } from "@/components/sidebar-nav";
@@ -18,7 +18,7 @@ async function RoleSidebarContent() {
       >
         {role === "company" ? "Company" : "Researcher"}
       </p>
-      <SidebarNav role={role} badge={await getBadgeCount(role)} labId={await getLabId()} />
+      <SidebarNav role={role} badges={await getBadgeCounts(role)} labId={await getLabId()} />
       <AutoRefresh identity={await getIdentity()} />
     </>
   );

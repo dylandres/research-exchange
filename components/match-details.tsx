@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, Clock, Lock, Send, Video } from "lucide-react";
-import { sendIntroInvite, sendMessage } from "@/app/actions";
+import { respondToInvite, sendIntroInvite, sendMessage } from "@/app/actions";
 import type { MatchStatus, Role } from "@/lib/demo-data";
-import { currentStep, isConversationOpen, pipelineSteps } from "@/lib/pipeline";
+import { callTurn, currentStep, inviteReply, isConversationOpen, pipelineSteps, type CallStatus } from "@/lib/pipeline";
 import { RoleChangedNotice } from "@/components/auto-refresh";
 import { StepList } from "@/components/collaboration-steps";
 
 export type ChatMessage = { id: string; from: Role; body: string; date?: string; time: string };
 export type Slot = { id: string; day: string; time: string };
+export type Invite = Slot & { inviteId: string; status: CallStatus };
 
 type Props = {
   matchId: string;
@@ -21,7 +22,7 @@ type Props = {
   counterpart: { name: string; subtitle: string; initials: string; shortName: string };
   messages: ChatMessage[];
   slots: Slot[]; // times the company can offer (unused for the researcher)
-  invite: Slot | null; // the latest invite sent, if any
+  invite: Invite | null; // the latest invite sent, if any, and the lab's answer
   // Server-rendered pieces: the top card's content, links beside it, and cards below it.
   summary: ReactNode;
   links?: ReactNode;
@@ -63,6 +64,7 @@ export function MatchDetails({
   const open = isConversationOpen(status);
   const isCompany = viewer === "company";
   const step = invited ? Math.max(currentStep(status), 2) : currentStep(status);
+  const turn = callTurn(status, invited?.status);
 
   const send = (body: string) => {
     const text = body.trim();
@@ -79,7 +81,7 @@ export function MatchDetails({
     const slot = slots.find((s) => s.id === slotId);
     if (!slot) return;
     startTransition(async () => {
-      setOptimisticInvite(slot);
+      setOptimisticInvite({ ...slot, inviteId: "pending", status: "pending" });
       addMessage(`Intro call invite: ${slot.day}, ${slot.time} · 30 minutes · Video call`);
       const result = await sendIntroInvite(matchId, slot.id, identity);
       if (result.error === "role") setRoleChanged(true);
@@ -87,10 +89,27 @@ export function MatchDetails({
   };
 
   // Compact strip: step names only, plus the intro call's status once the conversation is open.
+  const respond = (response: "accepted" | "declined") => {
+    if (!invited) return;
+    startTransition(async () => {
+      setOptimisticInvite({ ...invited, status: response });
+      addMessage(inviteReply(response, invited.id));
+      const result = await respondToInvite(invited.inviteId, response, identity);
+      if (result.error === "role") setRoleChanged(true);
+    });
+  };
+
+  const callNote = !invited
+    ? "Not scheduled yet"
+    : invited.status === "accepted"
+      ? `Booked for ${invited.day}, ${invited.time}`
+      : invited.status === "declined"
+        ? "New time needed"
+        : `Invite sent for ${invited.day}, ${invited.time}`;
+
   const steps = pipelineSteps.map((s, i) => ({
     title: s.title,
-    description:
-      i === 2 && open ? (invited ? `Invite sent for ${invited.day}, ${invited.time}` : "Not scheduled yet") : "",
+    description: i === 2 && open ? callNote : "",
   }));
 
   const banner = open
@@ -256,45 +275,30 @@ export function MatchDetails({
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
           <h2 className="font-semibold text-zinc-900">{isCompany ? "Propose an intro call" : "Intro call"}</h2>
 
-          {!isCompany ? (
-            invited ? (
-              <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
-                <CalendarDays className="size-5 shrink-0 text-emerald-700" />
-                <span>
-                  {counterpart.shortName} proposed{" "}
-                  <span className="font-semibold text-zinc-900">
-                    {invited.day}, {invited.time}
-                  </span>{" "}
-                  · 30 minutes · Video call. Reply in the chat to confirm or suggest another time.
-                </span>
-              </p>
-            ) : (
-              <p className="mt-1 flex gap-2 text-sm text-zinc-500">
-                <Clock className="mt-0.5 size-4 shrink-0" />
-                No call proposed yet. {counterpart.shortName} will propose a time here, or you can suggest one in the
-                chat.
-              </p>
-            )
-          ) : !open ? (
+          {!open ? (
             <p className="mt-1 flex gap-2 text-sm text-zinc-500">
               <Lock className="mt-0.5 size-4 shrink-0" />
-              You can propose a time once {counterpart.shortName} says yes.
+              {isCompany
+                ? `You can propose a time once ${counterpart.shortName} says yes.`
+                : "No call proposed yet. Say yes to this challenge first."}
             </p>
-          ) : invited ? (
-            <p role="status" className="mt-4 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
+          ) : invited?.status === "accepted" ? (
+            <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
               <CheckCircle2 className="size-5 shrink-0 fill-emerald-600 text-white" />
               <span>
-                Invite sent for{" "}
+                Intro call booked:{" "}
                 <span className="font-semibold text-zinc-900">
                   {invited.day}, {invited.time}
-                </span>
-                . You&apos;ll see {counterpart.shortName}&apos;s reply in the chat.
+                </span>{" "}
+                · 30 minutes · Video call.
               </span>
             </p>
-          ) : (
+          ) : isCompany && turn === "company" ? (
             <>
               <p className="mt-0.5 text-sm text-zinc-500">
-                Pick a time. {counterpart.shortName} gets an invite in this conversation.
+                {invited?.status === "declined"
+                  ? `${counterpart.shortName} asked for another time. Pick a new one.`
+                  : `Pick a time. ${counterpart.shortName} gets an invite in this conversation.`}
               </p>
               <div
                 ref={slotsRef}
@@ -337,6 +341,58 @@ export function MatchDetails({
                 </button>
               </div>
             </>
+          ) : isCompany && invited ? (
+            <p role="status" className="mt-4 flex gap-2 rounded-lg bg-sky-50 p-3 text-sm text-zinc-700">
+              <Clock className="size-5 shrink-0 text-sky-700" />
+              <span>
+                Invite sent for{" "}
+                <span className="font-semibold text-zinc-900">
+                  {invited.day}, {invited.time}
+                </span>
+                . Waiting for {counterpart.shortName} to accept.
+              </span>
+            </p>
+          ) : invited?.status === "pending" ? (
+            <div className="mt-3 rounded-lg bg-sky-50 p-3">
+              <p role="status" className="flex gap-2 text-sm text-zinc-700">
+                <CalendarDays className="size-5 shrink-0 text-sky-700" />
+                <span>
+                  {counterpart.shortName} proposed{" "}
+                  <span className="font-semibold text-zinc-900">
+                    {invited.day}, {invited.time}
+                  </span>{" "}
+                  · 30 minutes · Video call.
+                </span>
+              </p>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => respond("accepted")}
+                  className="flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand/90"
+                >
+                  <CheckCircle2 className="size-4" />
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  onClick={() => respond("declined")}
+                  className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  Suggest another time
+                </button>
+              </div>
+            </div>
+          ) : invited?.status === "declined" ? (
+            <p className="mt-1 flex gap-2 text-sm text-zinc-500">
+              <Clock className="mt-0.5 size-4 shrink-0" />
+              You asked for another time. {counterpart.shortName} will propose a new one here.
+            </p>
+          ) : (
+            <p className="mt-1 flex gap-2 text-sm text-zinc-500">
+              <Clock className="mt-0.5 size-4 shrink-0" />
+              No call proposed yet. {counterpart.shortName} will propose a time here, or you can suggest one in the
+              chat.
+            </p>
           )}
         </section>
       </div>

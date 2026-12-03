@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { pool } from "@/lib/db";
+import type { CallStatus } from "@/lib/pipeline";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { nextSlots } from "@/lib/slots";
 import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
@@ -11,6 +12,8 @@ import type { Challenge, Company, Lab, Match, Message } from "@/lib/demo-data";
 
 const challengeColumns = `c.id, c.company_id AS "companyId", c.title, c.engagement_type AS "engagementType",
   c.goal, c.research_areas AS "researchAreas", c.tags, c.constraints, c.duration, c.details`;
+// The answer to a match's latest intro-call invite (pending, accepted, declined), or null.
+const latestCall = `(SELECT status FROM intro_invites WHERE match_id = m.id ORDER BY created_at DESC LIMIT 1)`;
 const matchColumns = `m.id, m.challenge_id AS "challengeId", m.lab_id AS "labId", m.score, m.status,
   m.why_matched AS "whyMatched", m.shared_areas AS "sharedAreas"`;
 const labColumns = `l.id, l.name, l.lead, l.lead_title AS "leadTitle", l.institution, l.areas, l.focus,
@@ -32,7 +35,10 @@ export async function getCompanies() {
 }
 
 export async function getCompany(id: string) {
-  const [company] = await query<Company>(`SELECT id, name, team, contact, initial, color FROM companies WHERE id = $1`, [id]);
+  const [company] = await query<Company>(
+    `SELECT id, name, team, contact, initial, color FROM companies WHERE id = $1`,
+    [id],
+  );
   return company;
 }
 
@@ -41,17 +47,22 @@ export async function getLab(id: string) {
   return lab;
 }
 
-// Sidebar badge, counting what needs the user: for the company, labs that said yes and
-// are waiting for a reply or invite; for the lab, new challenges it hasn't answered.
-export async function getBadgeCount(role: "company" | "researcher") {
-  const [row] = await query<{ count: number }>(
+// Sidebar badges, counting what needs the user. `main` is on My Challenges (company) or
+// New Matches (lab); `conversations` is on the lab's Conversations.
+export async function getBadgeCounts(role: "company" | "researcher") {
+  const [row] = await query<{ main: number; conversations: number }>(
     role === "company"
-      ? `SELECT count(*)::int AS count FROM matches m JOIN challenges c ON c.id = m.challenge_id
-         WHERE c.company_id = $1 AND m.status = 'interested'`
-      : `SELECT count(*)::int AS count FROM matches m WHERE m.lab_id = $1 AND m.status = 'notified'`,
+      ? // Labs waiting on the company: said yes with no invite yet, or asked for another time.
+        `SELECT count(*)::int AS main, 0 AS conversations
+         FROM matches m JOIN challenges c ON c.id = m.challenge_id
+         WHERE c.company_id = $1 AND (m.status = 'interested' OR (m.status = 'intro_scheduled' AND ${latestCall} = 'declined'))`
+      : // New Matches: unanswered challenges. Conversations: invites waiting for an answer.
+        `SELECT count(*) FILTER (WHERE m.status = 'notified')::int AS main,
+           count(*) FILTER (WHERE m.status = 'intro_scheduled' AND ${latestCall} = 'pending')::int AS conversations
+         FROM matches m WHERE m.lab_id = $1`,
     [role === "company" ? await getCompanyId() : await getLabId()],
   );
-  return row.count;
+  return row;
 }
 
 // Challenges recommended to a lab, best match first.
@@ -84,6 +95,7 @@ export async function getCompanyMatch(matchId: string) {
 }
 
 export type MatchSummary = Match & {
+  callStatus: CallStatus | null;
   challengeTitle: string;
   labName: string;
   labLead: string;
@@ -95,7 +107,8 @@ export type MatchSummary = Match & {
 export async function getCompanyMatches() {
   return query<MatchSummary>(
     `SELECT ${matchColumns}, c.title AS "challengeTitle", l.name AS "labName", l.lead AS "labLead",
-       (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage"
+       (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
+       ${latestCall} AS "callStatus"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN labs l ON l.id = m.lab_id
@@ -127,6 +140,7 @@ export async function getLabMatch(matchId: string) {
 }
 
 export type ConversationSummary = Match & {
+  callStatus: CallStatus | null;
   challengeTitle: string;
   companyName: string;
   companyInitial: string;
@@ -140,7 +154,8 @@ export async function getLabConversations() {
   return query<ConversationSummary>(
     `SELECT ${matchColumns}, c.title AS "challengeTitle", co.name AS "companyName",
        co.initial AS "companyInitial", co.color AS "companyColor", co.contact,
-       (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage"
+       (SELECT body FROM messages WHERE match_id = m.id ORDER BY sent_at DESC LIMIT 1) AS "lastMessage",
+       ${latestCall} AS "callStatus"
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
@@ -164,11 +179,13 @@ export async function getIntroCallSlots() {
   return nextSlots(new Date());
 }
 
-export async function getLatestInvite(matchId: string) {
-  const [invite] = await query<{ startsAt: Date }>(
-    `SELECT starts_at AS "startsAt" FROM intro_invites WHERE match_id = $1
+export type Invite = { id: string; startsAt: string; status: CallStatus };
+
+export async function getLatestInvite(matchId: string): Promise<Invite | undefined> {
+  const [invite] = await query<{ id: string; startsAt: Date; status: CallStatus }>(
+    `SELECT id, starts_at AS "startsAt", status FROM intro_invites WHERE match_id = $1
      ORDER BY created_at DESC LIMIT 1`,
     [matchId],
   );
-  return invite?.startsAt.toISOString();
+  return invite && { ...invite, startsAt: invite.startsAt.toISOString() };
 }

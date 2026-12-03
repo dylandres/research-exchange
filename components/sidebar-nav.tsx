@@ -7,23 +7,25 @@ import type { Role } from "@/lib/demo-data";
 
 type NavItem = { label: string; icon: LucideIcon; href: string; badge?: number };
 
-// Only built screens are listed. `badge` counts what needs the user (see getBadgeCount).
-function navItems(role: Role, badge: number, labId: string): NavItem[] {
+type Badges = { main: number; conversations: number };
+
+// Only built screens are listed. Badges count what needs the user (see getBadgeCounts).
+function navItems(role: Role, { main, conversations }: Badges, labId: string): NavItem[] {
   return role === "company"
     ? [
         { label: "New Challenge", icon: FilePlus2, href: "/challenges/new" },
-        { label: "My Challenges", icon: ListChecks, href: "/matches", badge },
+        { label: "My Challenges", icon: ListChecks, href: "/matches", badge: main },
       ]
     : [
-        { label: "New Matches", icon: Inbox, href: "/challenges", badge },
-        { label: "Conversations", icon: MessagesSquare, href: "/matches" },
+        { label: "New Matches", icon: Inbox, href: "/challenges", badge: main },
+        { label: "Conversations", icon: MessagesSquare, href: "/matches", badge: conversations },
         { label: "Lab Profile", icon: FlaskConical, href: `/labs/${labId}` },
       ];
 }
 
-export function SidebarNav({ role, badge, labId }: { role: Role; badge: number; labId: string }) {
+export function SidebarNav({ role, badges, labId }: { role: Role; badges: Badges; labId: string }) {
   const pathname = usePathname();
-  const items = navItems(role, badge, labId);
+  const items = navItems(role, badges, labId);
   // The most specific matching link is active (so /challenges/new isn't also /challenges).
   const active = items
     .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))

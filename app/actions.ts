@@ -7,7 +7,7 @@ import { pool } from "@/lib/db";
 import type { Lab, MatchStatus, Role } from "@/lib/demo-data";
 import { formatSlot } from "@/lib/format";
 import { cleanText, matchLabs, toLines } from "@/lib/matching";
-import { isConversationOpen } from "@/lib/pipeline";
+import { callTurn, inviteReply, isConversationOpen, type CallStatus } from "@/lib/pipeline";
 import {
   COMPANY_COOKIE,
   getCompanyId,
@@ -130,11 +130,7 @@ export async function sendMessage(matchId: string, body: string, as: string): Pr
   const role = await getRole();
   const status = await ownMatchStatus(role, matchId);
   if (!status || !isConversationOpen(status)) throw new Error("This conversation isn't open.");
-  await pool.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, $2, $3)`, [
-    matchId,
-    role,
-    text,
-  ]);
+  await pool.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, $2, $3)`, [matchId, role, text]);
   refresh();
   return {};
 }
@@ -145,19 +141,66 @@ export async function sendIntroInvite(matchId: string, startsAt: string, as: str
   if (!isBookable(startsAt, new Date())) throw new Error("That time is no longer available.");
   const status = await ownMatchStatus("company", matchId);
   if (!status || !isConversationOpen(status)) throw new Error("This lab hasn't said yes yet.");
+  // One open invite at a time: a new one only when there's none or the lab asked for another time.
+  if (callTurn(status, await latestInviteStatus(matchId)) !== "company") return {};
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query(`INSERT INTO intro_invites (match_id, starts_at) VALUES ($1, $2)`, [
+    await client.query(`INSERT INTO intro_invites (match_id, starts_at) VALUES ($1, $2)`, [matchId, startsAt]);
+    await client.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, 'company', $2)`, [
       matchId,
-      startsAt,
+      `Intro call invite: ${formatSlot(startsAt)} · 30 minutes · Video call`,
     ]);
-    await client.query(
-      `INSERT INTO messages (match_id, sender, body) VALUES ($1, 'company', $2)`,
-      [matchId, `Intro call invite: ${formatSlot(startsAt)} · 30 minutes · Video call`],
-    );
     await client.query(`UPDATE matches SET status = 'intro_scheduled' WHERE id = $1`, [matchId]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  refresh();
+  return {};
+}
+
+async function latestInviteStatus(matchId: string) {
+  const { rows } = await pool.query<{ status: CallStatus }>(
+    `SELECT status FROM intro_invites WHERE match_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    [matchId],
+  );
+  return rows[0]?.status ?? null;
+}
+
+// The lab accepts the latest intro-call invite or asks for another time. Only the signed-in
+// lab, only its own match, only the latest invite, and only while it's still pending.
+export async function respondToInvite(
+  inviteId: string,
+  response: "accepted" | "declined",
+  as: string,
+): Promise<{ error?: "role" }> {
+  if ((await getIdentity()) !== as || (await getRole()) !== "researcher") return { error: "role" };
+  if (response !== "accepted" && response !== "declined") throw new Error("Unknown response.");
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [invite],
+    } = await client.query<{ matchId: string; startsAt: Date }>(
+      `UPDATE intro_invites i SET status = $2, responded_at = now()
+       FROM matches m
+       WHERE i.id = $1 AND m.id = i.match_id AND m.lab_id = $3 AND i.status = 'pending'
+         AND i.id = (SELECT id FROM intro_invites WHERE match_id = i.match_id ORDER BY created_at DESC LIMIT 1)
+       RETURNING i.match_id AS "matchId", i.starts_at AS "startsAt"`,
+      [inviteId, response, await getLabId()],
+    );
+    if (invite) {
+      await client.query(`INSERT INTO messages (match_id, sender, body) VALUES ($1, 'researcher', $2)`, [
+        invite.matchId,
+        inviteReply(response, invite.startsAt),
+      ]);
+    }
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -181,9 +224,12 @@ export async function updateLabProfile(input: {
   const areas = input.areas.map(cleanText).filter(Boolean).slice(0, 10);
   const engagementTypes = input.engagementTypes.map(cleanText).filter(Boolean).slice(0, 10);
   if (!focus || areas.length === 0) throw new Error("Add a research focus and at least one area.");
-  await pool.query(
-    `UPDATE labs SET focus = $2, areas = $3, capacity = $4, engagement_types = $5 WHERE id = $1`,
-    [await getLabId(), focus, areas, cleanText(input.capacity), engagementTypes],
-  );
+  await pool.query(`UPDATE labs SET focus = $2, areas = $3, capacity = $4, engagement_types = $5 WHERE id = $1`, [
+    await getLabId(),
+    focus,
+    areas,
+    cleanText(input.capacity),
+    engagementTypes,
+  ]);
   refresh();
 }

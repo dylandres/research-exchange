@@ -4,7 +4,7 @@ import { ChevronRight, FileText, FlaskConical, MessageSquare } from "lucide-reac
 import { PageHeader } from "@/components/page-header";
 import { getCompanyMatches, getLabConversations, type MatchSummary } from "@/lib/data";
 import type { MatchStatus } from "@/lib/demo-data";
-import { statusLabels } from "@/lib/pipeline";
+import { matchLabel } from "@/lib/pipeline";
 import { getRole } from "@/lib/role";
 
 const statusColors: Record<MatchStatus, string> = {
@@ -86,7 +86,7 @@ async function MatchList() {
                           {match.score}% match
                         </span>
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[match.status]}`}>
-                          {statusLabels.company[match.status]}
+                          {matchLabel("company", match.status, match.callStatus)}
                         </span>
                       </div>
                       <p className="text-sm text-zinc-500">{match.labLead}</p>
@@ -142,7 +142,7 @@ async function ConversationList() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium text-zinc-900">{c.challengeTitle}</p>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[c.status]}`}>
-                    {statusLabels.researcher[c.status]}
+                    {matchLabel("researcher", c.status, c.callStatus)}
                   </span>
                 </div>
                 <p className="text-sm text-zinc-500">Conversation with {c.contact}</p>

@@ -73,3 +73,12 @@ CREATE TABLE IF NOT EXISTS intro_invites (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS intro_invites_match_id_idx ON intro_invites (match_id, created_at);
+
+-- Dec 3: the lab answers an invite. Only the latest invite for a match can be answered.
+ALTER TABLE intro_invites ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending';
+ALTER TABLE intro_invites ADD COLUMN IF NOT EXISTS responded_at timestamptz;
+DO $$ BEGIN
+  ALTER TABLE intro_invites ADD CONSTRAINT intro_invites_status_check
+    CHECK (status IN ('pending', 'accepted', 'declined'));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
