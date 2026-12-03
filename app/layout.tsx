@@ -16,6 +16,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Absolute URLs for the link preview image. Vercel sets the production domain; locally it's the live site.
+  metadataBase: new URL(
+    `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "research-exchange-plat.vercel.app"}`,
+  ),
   title: "Research Exchange",
   description: "Connecting startups with university researchers",
 };
