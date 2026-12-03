@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, Lock } from "lucide-react";
+import { submitChallenge } from "@/app/actions";
 import type { Lab } from "@/lib/demo-data";
 import { AreaPicker, Counter, Field, inputClass, MAX_LENGTH } from "@/components/form";
 
@@ -13,19 +14,22 @@ type Props = {
     constraints: string;
   };
   areaOptions: string[];
-  matchedLabs: Lab[];
   // Rendered under the Matching Labs card (server-rendered content).
   children?: ReactNode;
 };
 
-export function SubmitChallenge({ defaults, areaOptions, matchedLabs, children }: Props) {
+export function SubmitChallenge({ defaults, areaOptions, children }: Props) {
   const [problem, setProblem] = useState(defaults.problem);
   const [goal, setGoal] = useState(defaults.goal);
   const [areas, setAreas] = useState(defaults.researchAreas);
   const [constraints, setConstraints] = useState(defaults.constraints);
-  const [submitted, setSubmitted] = useState(false);
+  // The labs the server notified, once the challenge is saved.
+  const [notified, setNotified] = useState<Lab[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  const canSubmit = problem.trim() !== "" && goal.trim() !== "" && areas.length > 0;
+  const canSubmit =
+    problem.trim() !== "" && goal.trim() !== "" && areas.length > 0 && !pending && !notified;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -33,7 +37,16 @@ export function SubmitChallenge({ defaults, areaOptions, matchedLabs, children }
         className="rounded-xl border border-zinc-200 bg-white p-6"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSubmit) setSubmitted(true);
+          if (!canSubmit) return;
+          setError(null);
+          startTransition(async () => {
+            try {
+              const { labs } = await submitChallenge({ problem, goal, researchAreas: areas, constraints });
+              setNotified(labs);
+            } catch {
+              setError("Couldn't submit your challenge. Please try again.");
+            }
+          });
         }}
       >
         <h2 className="text-lg font-semibold text-zinc-900">Problem Details</h2>
@@ -103,34 +116,31 @@ export function SubmitChallenge({ defaults, areaOptions, matchedLabs, children }
             disabled={!canSubmit}
             className="flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Submit Challenge
-            <ArrowRight className="size-4" />
+            {pending ? "Submitting..." : notified ? "Challenge Submitted" : "Submit Challenge"}
+            {!pending && !notified && <ArrowRight className="size-4" />}
           </button>
+          {error && (
+            <p role="alert" className="text-sm text-brand">
+              {error}
+            </p>
+          )}
         </div>
       </form>
 
       <div className="flex min-w-0 flex-col gap-6">
-        <MatchingLabs submitted={submitted} labs={matchedLabs} selectedAreas={areas} />
+        <MatchingLabs labs={notified} selectedAreas={areas} />
         {children}
       </div>
     </div>
   );
 }
 
-function MatchingLabs({
-  submitted,
-  labs,
-  selectedAreas,
-}: {
-  submitted: boolean;
-  labs: Lab[];
-  selectedAreas: string[];
-}) {
+function MatchingLabs({ labs, selectedAreas }: { labs: Lab[] | null; selectedAreas: string[] }) {
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-6">
       <div className="flex items-center gap-3">
         <h2 className="text-lg font-semibold text-zinc-900">Matching Labs</h2>
-        {submitted && (
+        {labs && (
           <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">
             {labs.length} notified
           </span>
@@ -140,7 +150,7 @@ function MatchingLabs({
         Researchers and labs we share your challenge with, based on your problem statement.
       </p>
 
-      {!submitted ? (
+      {!labs ? (
         <div className="mt-5 rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
           Submit your challenge to see which labs we share it with.
         </div>
@@ -151,10 +161,21 @@ function MatchingLabs({
             <div className="text-sm">
               <p className="font-semibold text-zinc-900">Challenge submitted</p>
               <p className="mt-1 text-zinc-600">
-                We&apos;ve shared your challenge with{" "}
-                <span className="font-semibold text-zinc-900">{labs.length} labs</span> whose
-                expertise fits. You&apos;ll be notified when a researcher expresses interest,
-                usually within 2–3 business days.
+                {labs.length > 0 ? (
+                  <>
+                    We&apos;ve shared your challenge with{" "}
+                    <span className="font-semibold text-zinc-900">
+                      {labs.length} {labs.length === 1 ? "lab" : "labs"}
+                    </span>{" "}
+                    whose expertise fits. You&apos;ll be notified when a researcher expresses
+                    interest, usually within 2–3 business days.
+                  </>
+                ) : (
+                  <>
+                    No lab on the platform lists these research areas yet, so our team will find
+                    researchers for you by hand. We&apos;ll email you within 2–3 business days.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -173,7 +194,11 @@ function MatchingLabs({
             ))}
           </div>
 
-          <p className="mt-6 text-xs font-medium uppercase tracking-wide text-zinc-400">Labs notified</p>
+          {labs.length > 0 && (
+            <p className="mt-6 text-xs font-medium uppercase tracking-wide text-zinc-400">
+              Labs notified
+            </p>
+          )}
           <ul className="mt-2 flex flex-col gap-3">
             {labs.map((lab) => (
               <li

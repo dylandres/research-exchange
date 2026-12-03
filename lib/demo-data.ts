@@ -1,4 +1,6 @@
-// Static demo data for the Maker Day 2 mockup screens.
+// Types, form options and the demo seed data.
+// The pages read companies, labs, challenges, matches, messages and call slots from the
+// database. The arrays below are only the starting rows that `npm run db:setup` loads.
 // Companies, labs and people here are fictional examples.
 
 export type Role = "company" | "researcher";

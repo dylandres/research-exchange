@@ -2,15 +2,10 @@ import { AssuranceCard } from "@/components/assurance-card";
 import { CollaborationSteps } from "@/components/collaboration-steps";
 import { PageHeader } from "@/components/page-header";
 import { SubmitChallenge } from "@/components/submit-challenge";
-import { challenges, collaborationSteps, labs, matches, researchAreas } from "@/lib/demo-data";
+import { challenges, collaborationSteps, researchAreas } from "@/lib/demo-data";
 
-// The demo pre-fills Meridian Health's challenge and shows the labs it matched.
+// The form starts with Meridian Health's example challenge. Submitting saves a new one.
 const demoChallenge = challenges.find((c) => c.id === "false-positives")!;
-
-const matchedLabs = matches
-  .filter((m) => m.challengeId === demoChallenge.id)
-  .sort((a, b) => b.score - a.score)
-  .map((m) => labs.find((l) => l.id === m.labId)!);
 
 const asLines = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
 
@@ -30,7 +25,6 @@ export default function SubmitChallengePage() {
             constraints: asLines(demoChallenge.constraints),
           }}
           areaOptions={researchAreas}
-          matchedLabs={matchedLabs}
         >
           <div className="grid gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <CollaborationSteps

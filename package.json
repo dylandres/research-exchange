@@ -6,19 +6,24 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:setup": "node --env-file=.env.local scripts/db-setup.ts",
+    "db:reset": "node --env-file=.env.local scripts/db-setup.ts --reset"
   },
   "dependencies": {
     "@neon/config": "^1.14.4",
     "@neon/env": "^2.1.7",
+    "@vercel/functions": "^3.12.0",
     "lucide-react": "^1.76.0",
     "next": "16.4.6",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

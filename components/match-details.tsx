@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, FileText, FlaskConical, Lock, Send, Video } from "lucide-react";
+import { sendIntroInvite, sendMessage } from "@/app/actions";
 import type { Lab, Role } from "@/lib/demo-data";
 import { StepList } from "@/components/collaboration-steps";
 
@@ -9,11 +10,13 @@ export type ChatMessage = { id: string; from: Role; body: string; date?: string;
 export type Slot = { id: string; day: string; time: string };
 
 type Props = {
+  matchId: string;
   lab: Lab;
   score: number;
   shortName: string; // e.g. "Dr. Morgan"
   messages: ChatMessage[];
   slots: Slot[];
+  invite: Slot | null; // the latest invite already sent, if any
   steps: { title: string; description: string }[];
   // The "Why this is a strong match" card (server-rendered content).
   children?: ReactNode;
@@ -21,24 +24,46 @@ type Props = {
 
 const quickReplies = ["Propose an intro call", "Ask about approach", "Explain data access"];
 
-export function MatchDetails({ lab, score, shortName, messages, slots, steps, children }: Props) {
-  const [chat, setChat] = useState(messages);
+export function MatchDetails({
+  matchId,
+  lab,
+  score,
+  shortName,
+  messages,
+  slots,
+  invite,
+  steps,
+  children,
+}: Props) {
+  // Saved messages and invites come from the server; new ones show right away while they save.
+  const [chat, addMessage] = useOptimistic(messages, (list: ChatMessage[], body: string) => [
+    ...list,
+    { id: `pending-${list.length}`, from: "company" as const, body, time: "Sending..." },
+  ]);
+  const [invited, setOptimisticInvite] = useOptimistic(invite);
+  const [, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
   const [slotId, setSlotId] = useState<string | null>(null);
-  const [invited, setInvited] = useState<Slot | null>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
 
   const send = (body: string) => {
-    if (!body.trim()) return;
-    setChat((c) => [...c, { id: `local-${c.length}`, from: "company", body: body.trim(), time: "Just now" }]);
+    const text = body.trim();
+    if (!text) return;
     setDraft("");
+    startTransition(async () => {
+      addMessage(text);
+      await sendMessage(matchId, text);
+    });
   };
 
   const sendInvite = () => {
     const slot = slots.find((s) => s.id === slotId);
     if (!slot) return;
-    setInvited(slot);
-    send(`Intro call invite: ${slot.day}, ${slot.time} · 30 minutes · Video call`);
+    startTransition(async () => {
+      setOptimisticInvite(slot);
+      addMessage(`Intro call invite: ${slot.day}, ${slot.time} · 30 minutes · Video call`);
+      await sendIntroInvite(matchId, slot.id);
+    });
   };
 
   const stepsWithStatus = steps.map((step, i) =>

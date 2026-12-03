@@ -12,7 +12,7 @@ Source material (decks, docs, experiment sheets) is in the team Google Drive und
 
 ## Current scope
 
-This is a **static demo** of the Maker Day 2 mockups. There is no real auth: a "Demo view" switcher in the header toggles between the company and researcher roles.
+A working demo of the Maker Day 2 mockups, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the demo company (Meridian Health) and the demo lab (Dr. Alex Morgan's Applied AI Lab). Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
 
 Status:
 
@@ -25,11 +25,15 @@ Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
 
 ## Code map
 
-- `lib/demo-data.ts`: all seed data (users, companies, labs, challenges, matches, messages, intro-call slots). The demo company is Meridian Health and the demo lab is Dr. Alex Morgan's Applied AI Lab.
-- `lib/role.ts` and `app/actions.ts`: the demo role lives in the `rx-role` cookie, which only the `setRole` server action sets.
+- `db/schema.sql`: the tables. `scripts/db-setup.ts` applies it and loads the seed rows (`npm run db:setup` keeps existing rows; `npm run db:reset` deletes ALL rows first).
+- `lib/demo-data.ts`: types, form options (research areas, engagement types, steps), the demo users, and the seed rows. Pages don't read the seed arrays; they read the database.
+- `lib/db.ts` (connection pool) and `lib/data.ts` (all reads). Every read calls `connection()`, so it runs per request and must sit inside `<Suspense>`.
+- `app/actions.ts`: server actions for every write (`submitChallenge`, `expressInterest`, `sendMessage`, `sendIntroInvite`). They call `refresh()` so the page re-reads. Clients use `useOptimistic` to show changes immediately.
+- Matching is a simple research-area overlap in `submitChallenge` (score 70 + 10 per shared area, max 95). The team still matches by hand.
+- `lib/role.ts`: the demo role lives in the `rx-role` cookie, which only the `setRole` server action sets.
 - `next.config.ts`: redirects `/` to the role's home screen based on the cookie.
 - `components/`: `sidebar`, `sidebar-nav`, `page-header`, `role-switcher`, and `coming-soon` (a placeholder for unbuilt screens).
-- Screens are a server page that picks the demo data plus a client component for the interactive part (`submit-challenge`, `browse-challenges`, `match-details`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
+- Screens are a server page that loads data plus a client component for the interactive part (`submit-challenge`, `browse-challenges`, `match-details`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
 - Styling: Tailwind v4. Brand colors are defined in `app/globals.css` (`brand`, `brand-50`) and icons come from `lucide-react`.
 
 ## Gotchas
@@ -46,6 +50,10 @@ Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
 
 ## Infrastructure
 
-- Database: Neon Postgres, project `research-exchange` (us-east-2). The app doesn't use it yet. Ask Dylan for access to the Neon project, then put your own connection string in `.env.local` as `DATABASE_URL`.
+- Database: Neon Postgres, project `research-exchange` (us-east-2), with two branches:
+  - `production`: used by the live site (Vercel Production). Holds real tester activity, so never reset it.
+  - `dev`: used by localhost and Vercel preview deploys. Safe to fill with test data and `npm run db:reset`.
+- Local setup: ask Dylan for access to the Neon project, then put the `dev` branch's pooled connection string in `.env.local` as `DATABASE_URL` and the direct one as `DATABASE_URL_UNPOOLED`. `npm run db:*` needs Node 22.18 or later.
+- Schema changes: edit `db/schema.sql` (keep it re-runnable), run `npm run db:setup` against `dev`, test, then run it against `production` before deploying code that needs it.
 - `.mcp.json` configures the Neon MCP server, and each person signs in with their own Neon account. Ask before running destructive Neon operations such as deleting a branch, database or project.
-- Hosting: Vercel project `research-exchange-plat`, live at https://research-exchange-plat.vercel.app. Every push to `main` deploys to production, and other branches get preview URLs. When the app starts using the database, set the Vercel function region to `cle1` so it runs near Neon.
+- Hosting: Vercel project `research-exchange-plat`, live at https://research-exchange-plat.vercel.app. Every push to `main` deploys to production, and other branches get preview URLs. `DATABASE_URL` is set in Vercel for Production (`production` branch) and Preview (`dev` branch). `vercel.json` pins functions to `cle1` (Cleveland), next to Neon.

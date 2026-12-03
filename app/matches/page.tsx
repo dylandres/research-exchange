@@ -2,50 +2,19 @@ import { Suspense } from "react";
 import { Check } from "lucide-react";
 import { MatchDetails, type ChatMessage, type Slot } from "@/components/match-details";
 import { PageHeader } from "@/components/page-header";
-import {
-  collaborationSteps,
-  introCallSlots,
-  labs,
-  matches,
-  messages,
-  type Lab,
-  type Match,
-} from "@/lib/demo-data";
+import { getFeaturedMatch, getIntroCallSlots, getLab, getLatestInvite, getMessages } from "@/lib/data";
+import { collaborationSteps, type Lab, type Match } from "@/lib/demo-data";
+import { formatDay, formatTime } from "@/lib/format";
 import { getRole } from "@/lib/role";
 
-// The demo shows the company's view of Dr. Morgan's match on Meridian's challenge.
-const match = matches.find((m) => m.id === "m1")!;
-const lab = labs.find((l) => l.id === match.labId)!;
-const shortName = `Dr. ${lab.lead.split(" ").at(-1)}`;
-
-// Format on the server in New York time so the page reads the same everywhere.
-const format = (iso: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...options }).format(
-    new Date(iso),
-  );
-
-const chat: ChatMessage[] = messages
-  .filter((m) => m.matchId === match.id)
-  .map((m) => ({
-    id: m.id,
-    from: m.from,
-    body: m.body,
-    date: format(m.sentAt, { weekday: "short", month: "short", day: "numeric" }),
-    time: format(m.sentAt, { hour: "numeric", minute: "2-digit" }),
-  }));
-
-const slots: Slot[] = introCallSlots.map((iso) => ({
-  id: iso,
-  day: format(iso, { weekday: "short", month: "short", day: "numeric" }),
-  time: `${format(iso, { hour: "numeric", minute: "2-digit" })} ET`,
-}));
+const toSlot = (iso: string): Slot => ({ id: iso, day: formatDay(iso), time: `${formatTime(iso)} ET` });
 
 export default function MatchesPage() {
   return (
     <>
       <PageHeader title="Match Details" subtitle="Review the researcher and start the conversation." />
       <main className="p-8">
-        <Suspense>
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading match...</p>}>
           <RoleMatch />
         </Suspense>
       </main>
@@ -53,7 +22,7 @@ export default function MatchesPage() {
   );
 }
 
-// The role comes from a cookie, so this part renders per request.
+// The role comes from a cookie and the match from the database, so this renders per request.
 async function RoleMatch() {
   if ((await getRole()) === "researcher") {
     return (
@@ -64,13 +33,46 @@ async function RoleMatch() {
     );
   }
 
+  // The most recent match a lab said yes to on the demo company's challenges.
+  const match = await getFeaturedMatch();
+  if (!match) {
+    return (
+      <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
+        No matches yet. Submit a challenge to get matched with labs.
+      </div>
+    );
+  }
+
+  const [lab, messages, slots, invite] = await Promise.all([
+    getLab(match.labId),
+    getMessages(match.id),
+    getIntroCallSlots(),
+    getLatestInvite(match.id),
+  ]);
+  const shortName = `Dr. ${lab.lead.split(" ").at(-1)}`;
+
+  // Show a date line above the first message of each day.
+  const chat: ChatMessage[] = messages.map((m, i) => {
+    const day = formatDay(m.sentAt);
+    return {
+      id: m.id,
+      from: m.from,
+      body: m.body,
+      date: i === 0 || formatDay(messages[i - 1].sentAt) !== day ? day : undefined,
+      time: formatTime(m.sentAt),
+    };
+  });
+
   return (
     <MatchDetails
+      key={match.id}
+      matchId={match.id}
       lab={lab}
       score={match.score}
       shortName={shortName}
       messages={chat}
-      slots={slots}
+      slots={slots.map(toSlot)}
+      invite={invite ? toSlot(invite) : null}
       steps={collaborationSteps}
     >
       <WhyMatched lab={lab} match={match} shortName={shortName} />
@@ -113,9 +115,7 @@ function WhyMatched({ lab, match, shortName }: { lab: Lab; match: Match; shortNa
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-6">
       <h2 className="text-lg font-semibold text-zinc-900">Why this is a strong match</h2>
-      <p className="mt-1 text-sm text-zinc-500">
-        How {shortName}&apos;s lab lines up with your challenge.
-      </p>
+      <p className="mt-1 text-sm text-zinc-500">How {shortName}&apos;s lab lines up with your challenge.</p>
       <dl className="mt-2 divide-y divide-zinc-100 text-sm">
         {rows.map((row) => (
           <div key={row.label} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">

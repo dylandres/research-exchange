@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, Check, Clock, Lock, Search, Send } from "lucide-react";
+import { expressInterest } from "@/app/actions";
 import type { Challenge, Company, Match } from "@/lib/demo-data";
 import { AreaPicker, Counter, Field, inputClass, MAX_LENGTH } from "@/components/form";
 
@@ -34,9 +35,12 @@ export function BrowseChallenges({
   const [engagement, setEngagement] = useState(defaults.engagementTypes);
   // Engagement types only filter the list when "Find Matching Challenges" is clicked.
   const [appliedEngagement, setAppliedEngagement] = useState(defaults.engagementTypes);
-  const [interested, setInterested] = useState(
+  // Saved interest comes from the server; a click shows right away while it saves.
+  const [interested, addInterested] = useOptimistic(
     recommendations.filter((r) => r.match.status !== "notified").map((r) => r.match.id),
+    (ids: string[], id: string) => [...ids, id],
   );
+  const [, startTransition] = useTransition();
 
   const canSubmit = focus.trim() !== "" && areas.length > 0;
   const shown = recommendations.filter((r) =>
@@ -179,7 +183,12 @@ export function BrowseChallenges({
                   recommendation={r}
                   selectedAreas={areas}
                   interested={interested.includes(r.match.id)}
-                  onInterest={() => setInterested([...interested, r.match.id])}
+                  onInterest={() =>
+                    startTransition(async () => {
+                      addInterested(r.match.id);
+                      await expressInterest(r.match.id);
+                    })
+                  }
                 />
               ))}
             </ul>

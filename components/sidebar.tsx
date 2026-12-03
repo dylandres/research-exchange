@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { FlaskConical, GraduationCap } from "lucide-react";
-import { challenges, labs, matches, type Role } from "@/lib/demo-data";
+import { getMatchCount } from "@/lib/data";
 import { getRole } from "@/lib/role";
 import { SidebarNav } from "@/components/sidebar-nav";
 
@@ -18,23 +18,14 @@ const promo = {
   },
 };
 
-// The demo company is Meridian Health and the demo lab is Dr. Morgan's.
-function matchCount(role: Role) {
-  if (role === "company") {
-    const ids = challenges.filter((c) => c.companyId === "meridian").map((c) => c.id);
-    return matches.filter((m) => ids.includes(m.challengeId)).length;
-  }
-  return matches.filter((m) => m.labId === labs[0].id).length;
-}
-
-// The role comes from a cookie, so this part renders per request.
+// The role comes from a cookie and the badge from the database, so this part renders per request.
 async function RoleSidebarContent() {
   const role = await getRole();
   const { icon: PromoIcon, title, body } = promo[role];
 
   return (
     <>
-      <SidebarNav role={role} matchCount={matchCount(role)} />
+      <SidebarNav role={role} matchCount={await getMatchCount(role)} />
 
       <div className="mt-auto rounded-xl bg-brand-50 p-4">
         <PromoIcon className="mb-2 size-5 text-brand" />
