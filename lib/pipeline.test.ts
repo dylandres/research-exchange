@@ -15,12 +15,14 @@ describe("pipeline", () => {
   });
 
   it("puts each status on its step", () => {
+    expect(currentStep("suggested")).toBe(0);
     expect(currentStep("notified")).toBe(0);
     expect(currentStep("interested")).toBe(1);
     expect(currentStep("intro_scheduled")).toBe(2);
   });
 
   it("opens the conversation only after the lab says yes", () => {
+    expect(isConversationOpen("suggested")).toBe(false);
     expect(isConversationOpen("notified")).toBe(false);
     expect(isConversationOpen("interested")).toBe(true);
     expect(isConversationOpen("intro_scheduled")).toBe(true);
@@ -28,7 +30,7 @@ describe("pipeline", () => {
 
   it("labels every status for both sides", () => {
     for (const role of ["company", "researcher"] as const) {
-      for (const status of ["notified", "interested", "intro_scheduled"] as const) {
+      for (const status of ["suggested", "notified", "interested", "intro_scheduled"] as const) {
         expect(statusLabels[role][status]).toBeTruthy();
       }
     }

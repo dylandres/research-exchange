@@ -120,3 +120,16 @@ ALTER TABLE challenges ADD COLUMN IF NOT EXISTS not_shared text NOT NULL DEFAULT
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS confidentiality text NOT NULL DEFAULT '';
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS duration_bucket text NOT NULL DEFAULT '';
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS hours_per_week text NOT NULL DEFAULT '';
+
+-- Dec 3: matchmaker review (build plan #7). With review on, new matches start as 'suggested',
+-- which labs can't see, until the team sends them from /admin.
+ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_status_check;
+ALTER TABLE matches ADD CONSTRAINT matches_status_check
+  CHECK (status IN ('suggested', 'notified', 'interested', 'intro_scheduled'));
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   text PRIMARY KEY,
+  value text NOT NULL
+);
+-- Challenges submitted while review was on wait in the console until the team sends them.
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS in_review boolean NOT NULL DEFAULT false;

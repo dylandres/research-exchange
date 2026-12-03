@@ -13,22 +13,24 @@ export const pipelineSteps = [
 
 // Index of the step a match is on. Scoping and Project aren't tracked yet.
 export function currentStep(status: MatchStatus): number {
-  return { notified: 0, interested: 1, intro_scheduled: 2 }[status];
+  return { suggested: 0, notified: 0, interested: 1, intro_scheduled: 2 }[status];
 }
 
 // The conversation opens once the lab says yes.
 export function isConversationOpen(status: MatchStatus) {
-  return status !== "notified";
+  return status === "interested" || status === "intro_scheduled";
 }
 
 // Short status labels for lists, from each side's point of view.
 export const statusLabels: Record<Role, Record<MatchStatus, string>> = {
   company: {
+    suggested: "In review",
     notified: "Notified",
     interested: "Interested",
     intro_scheduled: "Intro call invite sent",
   },
   researcher: {
+    suggested: "In review", // labs never see these; listed for completeness
     notified: "New",
     interested: "You said yes",
     intro_scheduled: "Intro call invite received",

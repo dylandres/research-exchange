@@ -80,7 +80,7 @@ export async function getRecommendations(labId: string) {
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
-     WHERE m.lab_id = $1
+     WHERE m.lab_id = $1 AND m.status <> 'suggested'
      ORDER BY m.score DESC, c.created_at DESC`,
     [labId],
   );
@@ -152,7 +152,7 @@ export async function getLabMatch(matchId: string) {
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
-     WHERE m.lab_id = $1 AND m.id = $2`,
+     WHERE m.lab_id = $1 AND m.id = $2 AND m.status <> 'suggested'`,
     [await getLabId(), matchId],
   );
   if (!row) return undefined;
@@ -180,7 +180,7 @@ export async function getLabConversations() {
      FROM matches m
      JOIN challenges c ON c.id = m.challenge_id
      JOIN companies co ON co.id = c.company_id
-     WHERE m.lab_id = $1 AND m.status <> 'notified'
+     WHERE m.lab_id = $1 AND m.status IN ('interested', 'intro_scheduled')
      ORDER BY m.interested_at DESC NULLS LAST, m.score DESC`,
     [await getLabId()],
   );
@@ -215,4 +215,47 @@ export async function getLatestInvite(matchId: string): Promise<Invite | undefin
     [matchId],
   );
   return invite && { ...invite, startsAt: invite.startsAt.toISOString() };
+}
+
+// The matchmaker console's inbox (build plan #7): challenges waiting for review, oldest first,
+// each with every lab and the suggestion for it, if the area-overlap rule made one.
+export type ReviewItem = {
+  challenge: Challenge;
+  company: Company;
+  submittedAt: string;
+  labs: { lab: Lab; suggested: boolean; score: number; whyMatched: string; sharedAreas: string[] }[];
+};
+
+export async function getReviewInbox(): Promise<{ review: boolean; items: ReviewItem[] }> {
+  const [challenges, suggestions, labs, settings] = await Promise.all([
+    query<Challenge & { company: Company; submittedAt: string }>(
+      `SELECT ${challengeColumns}, c.created_at AS "submittedAt",
+         json_build_object('id', co.id, 'name', co.name, 'team', co.team, 'contact', co.contact,
+           'initial', co.initial, 'color', co.color) AS company
+       FROM challenges c JOIN companies co ON co.id = c.company_id
+       WHERE c.in_review ORDER BY c.created_at`,
+    ),
+    query<Match>(`SELECT ${matchColumns} FROM matches m WHERE m.status = 'suggested'`),
+    query<Lab>(`SELECT ${labColumns} FROM labs l ORDER BY l.name`),
+    query<{ value: string }>(`SELECT value FROM settings WHERE key = 'review'`),
+  ]);
+  const items = challenges.map(({ company, submittedAt, ...challenge }) => ({
+    challenge: challenge as Challenge,
+    company,
+    submittedAt,
+    labs: labs
+      .map((lab) => {
+        const match = suggestions.find((m) => m.challengeId === challenge.id && m.labId === lab.id);
+        const sharedAreas = lab.areas.filter((a) => challenge.researchAreas.includes(a));
+        return {
+          lab,
+          suggested: Boolean(match),
+          score: match?.score ?? Math.min(95, 70 + 10 * sharedAreas.length),
+          whyMatched: match?.whyMatched ?? "",
+          sharedAreas,
+        };
+      })
+      .sort((a, b) => Number(b.suggested) - Number(a.suggested) || b.sharedAreas.length - a.sharedAreas.length),
+  }));
+  return { review: settings[0]?.value === "on", items };
 }

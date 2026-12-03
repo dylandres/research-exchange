@@ -26,7 +26,7 @@ try {
 
   if (reset) {
     await client.query(
-      "TRUNCATE intro_invites, messages, matches, challenges, labs, companies, intro_call_slots, demo_undo",
+      "TRUNCATE intro_invites, messages, matches, challenges, labs, companies, intro_call_slots, demo_undo, settings",
     );
   }
 

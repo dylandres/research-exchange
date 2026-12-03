@@ -30,6 +30,7 @@ import {
 } from "@/lib/role";
 import { rememberForDemo, resetDemoData, writeSource } from "@/lib/demo-mode";
 import { isBookable } from "@/lib/slots";
+import { ADMIN_COOKIE, adminToken, isAdmin, reviewEnabled } from "@/lib/admin";
 
 export async function setRole(formData: FormData) {
   const role = formData.get("role") === "researcher" ? "researcher" : "company";
@@ -76,7 +77,7 @@ export async function submitChallenge(
     researchAreas: string[];
     constraints: string;
   } & IntakeAnswers,
-): Promise<{ labs: Lab[] }> {
+): Promise<{ labs: Lab[]; review: boolean }> {
   if ((await getRole()) !== "company") throw new Error("Only a company can submit a challenge.");
   const companyId = await getCompanyId();
   const source = await writeSource();
@@ -111,6 +112,8 @@ export async function submitChallenge(
      FROM labs ORDER BY id`,
   );
   const matched = matchLabs(labs, areas);
+  // With review on, the matches wait as suggestions until the team sends them from /admin.
+  const review = await reviewEnabled(pool);
 
   const client = await pool.connect();
   try {
@@ -120,8 +123,8 @@ export async function submitChallenge(
     } = await client.query<{ id: string }>(
       `INSERT INTO challenges (company_id, title, engagement_type, goal, research_areas, tags,
          constraints, duration, details, source, why_important, tried, blockers, shareable_resources,
-         not_shared, confidentiality, duration_bucket, hours_per_week)
-       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         not_shared, confidentiality, duration_bucket, hours_per_week, in_review)
+       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        RETURNING id`,
       [
         companyId,
@@ -141,13 +144,14 @@ export async function submitChallenge(
         intake.confidentiality,
         intake.duration,
         intake.hours,
+        review,
       ],
     );
     for (const m of matched) {
       await client.query(
-        `INSERT INTO matches (challenge_id, lab_id, score, why_matched, shared_areas, source)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [challenge.id, m.lab.id, m.score, m.whyMatched, m.sharedAreas, source],
+        `INSERT INTO matches (challenge_id, lab_id, score, why_matched, shared_areas, source, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [challenge.id, m.lab.id, m.score, m.whyMatched, m.sharedAreas, source, review ? "suggested" : "notified"],
       );
     }
     await client.query("COMMIT");
@@ -159,7 +163,89 @@ export async function submitChallenge(
   }
 
   refresh();
-  return { labs: matched.map((m) => m.lab) };
+  return { labs: matched.map((m) => m.lab), review };
+}
+
+// ---- Matchmaker console (/admin, build plan #7) ----
+
+export async function adminSignIn(formData: FormData): Promise<{ error?: string }> {
+  const token = adminToken(String(formData.get("passcode") ?? ""));
+  if (!token) return { error: "That passcode isn't right." };
+  (await cookies()).set(ADMIN_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+  refresh();
+  return {};
+}
+
+export async function adminSignOut() {
+  (await cookies()).delete(ADMIN_COOKIE);
+  refresh();
+}
+
+export async function setReview(on: boolean) {
+  if (!(await isAdmin())) throw new Error("Sign in to the console first.");
+  await pool.query(
+    `INSERT INTO settings (key, value) VALUES ('review', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [on ? "on" : "off"],
+  );
+  refresh();
+}
+
+// Sends a challenge in review to the labs the team picked, with their edited notes. Picked labs
+// that weren't suggested are added (matching by hand); suggestions left out are dropped.
+export async function sendToLabs(challengeId: string, picks: { labId: string; whyMatched: string }[]) {
+  if (!(await isAdmin())) throw new Error("Sign in to the console first.");
+  const chosen = new Map(
+    picks.map((p) => [cleanText(p.labId), cleanText(p.whyMatched)] as const).filter(([id, note]) => id && note),
+  );
+  if (chosen.size === 0) throw new Error("Pick at least one lab and say why it fits.");
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [challenge],
+    } = await client.query<{ research_areas: string[] }>(
+      `SELECT research_areas FROM challenges WHERE id = $1 AND in_review FOR UPDATE`,
+      [challengeId],
+    );
+    if (!challenge) throw new Error("That challenge isn't waiting for review.");
+    const { rows: labs } = await client.query<{ id: string; areas: string[] }>(
+      `SELECT id, areas FROM labs WHERE id = ANY($1)`,
+      [[...chosen.keys()]],
+    );
+    if (labs.length !== chosen.size) throw new Error("Unknown lab.");
+    const source = await writeSource();
+    for (const lab of labs) {
+      const shared = lab.areas.filter((a) => challenge.research_areas.includes(a));
+      const { rows: existing } = await client.query<{ id: string }>(
+        `SELECT id FROM matches WHERE challenge_id = $1 AND lab_id = $2`,
+        [challengeId, lab.id],
+      );
+      if (existing[0]) {
+        await rememberForDemo(client, "match", existing[0].id);
+        await client.query(
+          `UPDATE matches SET status = 'notified', why_matched = $2 WHERE id = $1 AND status = 'suggested'`,
+          [existing[0].id, chosen.get(lab.id)],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO matches (challenge_id, lab_id, score, why_matched, shared_areas, source)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [challengeId, lab.id, Math.min(95, 70 + 10 * shared.length), chosen.get(lab.id), shared, source],
+        );
+      }
+    }
+    await client.query(`DELETE FROM matches WHERE challenge_id = $1 AND status = 'suggested'`, [challengeId]);
+    await client.query(`UPDATE challenges SET in_review = false WHERE id = $1`, [challengeId]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  refresh();
 }
 
 // The status of a match, if it belongs to the signed-in side: one of the signed-in company's
@@ -169,7 +255,7 @@ async function ownMatchStatus(role: Role, matchId: string) {
     role === "company"
       ? `SELECT m.status FROM matches m JOIN challenges c ON c.id = m.challenge_id
          WHERE m.id = $1 AND c.company_id = $2`
-      : `SELECT m.status FROM matches m WHERE m.id = $1 AND m.lab_id = $2`,
+      : `SELECT m.status FROM matches m WHERE m.id = $1 AND m.lab_id = $2 AND m.status <> 'suggested'`,
     [matchId, role === "company" ? await getCompanyId() : await getLabId()],
   );
   return rows[0]?.status;

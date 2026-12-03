@@ -8,6 +8,7 @@ import { matchLabel } from "@/lib/pipeline";
 import { getRole } from "@/lib/role";
 
 const statusColors: Record<MatchStatus, string> = {
+  suggested: "bg-amber-50 text-amber-700",
   notified: "bg-zinc-100 text-zinc-600",
   interested: "bg-emerald-50 text-emerald-700",
   intro_scheduled: "bg-sky-50 text-sky-700",

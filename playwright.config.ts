@@ -35,6 +35,7 @@ export default defineConfig({
     // Never reuse a server that might be using another database.
     reuseExistingServer: false,
     timeout: 180_000,
-    env: { DATABASE_URL: testDb },
+    // A fixed passcode for the matchmaker console tests (e2e/admin.spec.ts).
+    env: { DATABASE_URL: testDb, ADMIN_PASSCODE: "test-passcode" },
   },
 });

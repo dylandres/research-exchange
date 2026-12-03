@@ -28,6 +28,8 @@ export function SubmitChallenge({ defaults, areaOptions, engagementOptions, chil
   const [step, setStep] = useState(0);
   // The labs the server notified, once the challenge is saved.
   const [notified, setNotified] = useState<Lab[] | null>(null);
+  // True when the team reviews the challenge before labs see it (build plan #7).
+  const [inReview, setInReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -100,7 +102,8 @@ export function SubmitChallenge({ defaults, areaOptions, engagementOptions, chil
           setError(null);
           startTransition(async () => {
             try {
-              const { labs } = await submitChallenge(form);
+              const { labs, review } = await submitChallenge(form);
+              setInReview(review);
               setNotified(labs);
             } catch {
               setError("Couldn't submit your challenge. Please try again.");
@@ -308,21 +311,29 @@ export function SubmitChallenge({ defaults, areaOptions, engagementOptions, chil
       </form>
 
       <div className="flex min-w-0 flex-col gap-6">
-        {notified && <MatchingLabs labs={notified} selectedAreas={form.researchAreas} />}
+        {notified && <MatchingLabs labs={notified} selectedAreas={form.researchAreas} inReview={inReview} />}
         {children}
       </div>
     </div>
   );
 }
 
-function MatchingLabs({ labs, selectedAreas }: { labs: Lab[] | null; selectedAreas: string[] }) {
+function MatchingLabs({
+  labs,
+  selectedAreas,
+  inReview,
+}: {
+  labs: Lab[] | null;
+  selectedAreas: string[];
+  inReview: boolean;
+}) {
   return (
     <section className="rounded-xl border border-zinc-200 bg-white p-6">
       <div className="flex items-center gap-3">
         <h2 className="text-lg font-semibold text-zinc-900">Matching Labs</h2>
         {labs && (
           <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">
-            {labs.length} notified
+            {labs.length} {inReview ? "suggested" : "notified"}
           </span>
         )}
       </div>
@@ -341,7 +352,12 @@ function MatchingLabs({ labs, selectedAreas }: { labs: Lab[] | null; selectedAre
             <div className="text-sm">
               <p className="font-semibold text-zinc-900">Challenge submitted</p>
               <p className="mt-1 text-zinc-600">
-                {labs.length > 0 ? (
+                {inReview ? (
+                  <>
+                    Our team is reviewing your challenge and will share it with the labs that fit best, usually within 1
+                    business day.
+                  </>
+                ) : labs.length > 0 ? (
                   <>
                     We&apos;ve shared your challenge with{" "}
                     <span className="font-semibold text-zinc-900">
@@ -375,7 +391,9 @@ function MatchingLabs({ labs, selectedAreas }: { labs: Lab[] | null; selectedAre
           </div>
 
           {labs.length > 0 && (
-            <p className="mt-6 text-xs font-medium uppercase tracking-wide text-zinc-400">Labs notified</p>
+            <p className="mt-6 text-xs font-medium uppercase tracking-wide text-zinc-400">
+              {inReview ? "Labs we suggest" : "Labs notified"}
+            </p>
           )}
           <ul className="mt-2 flex flex-col gap-3">
             {labs.map((lab) => (
@@ -404,8 +422,8 @@ function MatchingLabs({ labs, selectedAreas }: { labs: Lab[] | null; selectedAre
                   </div>
                 </div>
                 <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
-                  <span className="size-1.5 rounded-full bg-blue-600" />
-                  Notified
+                  <span className={`size-1.5 rounded-full ${inReview ? "bg-amber-500" : "bg-blue-600"}`} />
+                  {inReview ? "In review" : "Notified"}
                 </span>
               </li>
             ))}
