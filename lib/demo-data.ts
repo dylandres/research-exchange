@@ -15,6 +15,8 @@ export type Company = {
   team: string;
   contact: string;
   initial: string;
+  // Tailwind background class for the company's logo tile.
+  color: string;
 };
 
 export type Lab = {
@@ -109,6 +111,14 @@ export const collaborationSteps = [
   { title: "Funded Project", description: "Launch the collaboration and start research." },
 ];
 
+// The same path, seen from the researcher's side.
+export const researcherSteps = [
+  { title: "Express Interest", description: "Tell the company your lab can help." },
+  { title: "Intro Call", description: "Meet the team and ask about goals and data." },
+  { title: "Proposal & Scope", description: "Agree on approach, milestones, budget and publication terms." },
+  { title: "Funded Project", description: "Sign the agreement and start the research." },
+];
+
 export const companies: Company[] = [
   {
     id: "meridian",
@@ -116,6 +126,7 @@ export const companies: Company[] = [
     team: "Product Team",
     contact: "Dylan Andres",
     initial: "M",
+    color: "bg-teal-700",
   },
   {
     id: "harbor",
@@ -123,6 +134,7 @@ export const companies: Company[] = [
     team: "Clinical Informatics",
     contact: "Priya Nair",
     initial: "H",
+    color: "bg-emerald-700",
   },
   {
     id: "northfield",
@@ -130,6 +142,7 @@ export const companies: Company[] = [
     team: "Quality Engineering",
     contact: "Marcus Lee",
     initial: "N",
+    color: "bg-violet-700",
   },
 ];
 

@@ -17,8 +17,8 @@ This is a **static demo** of the Maker Day 2 mockups. There is no real auth: a "
 Status:
 
 1. Done: app shell, sidebar, role switcher, seed data.
-2. To do: Submit a Research Challenge (company), `/challenges/new`.
-3. To do: Browse Research Challenges (researcher), `/challenges`.
+2. Done: Submit a Research Challenge (company), `/challenges/new`.
+3. Done: Browse Research Challenges (researcher), `/challenges`.
 4. To do: Match Details (chat, why matched, intro-call slots), `/matches`.
 
 Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
@@ -29,6 +29,7 @@ Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
 - `lib/role.ts` and `app/actions.ts`: the demo role lives in the `rx-role` cookie, which only the `setRole` server action sets.
 - `next.config.ts`: redirects `/` to the role's home screen based on the cookie.
 - `components/`: `sidebar`, `sidebar-nav`, `page-header`, `role-switcher`, and `coming-soon` (a placeholder for unbuilt screens).
+- Screens are a server page that picks the demo data plus a client component for the interactive part (`submit-challenge`, `browse-challenges`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
 - Styling: Tailwind v4. Brand colors are defined in `app/globals.css` (`brand`, `brand-50`) and icons come from `lucide-react`.
 
 ## Gotchas
@@ -47,4 +48,4 @@ Unbuilt sidebar items (Dashboard, Messages and so on) are disabled on purpose.
 
 - Database: Neon Postgres, project `research-exchange` (us-east-2). The app doesn't use it yet. Ask Dylan for access to the Neon project, then put your own connection string in `.env.local` as `DATABASE_URL`.
 - `.mcp.json` configures the Neon MCP server, and each person signs in with their own Neon account. Ask before running destructive Neon operations such as deleting a branch, database or project.
-- Hosting: Vercel is planned (GitHub Pages can't run server actions or cookie redirects). When the app starts using the database, set the Vercel function region to `cle1` so it runs near Neon.
+- Hosting: Vercel project `research-exchange-plat`, live at https://research-exchange-plat.vercel.app. Every push to `main` deploys to production, and other branches get preview URLs. When the app starts using the database, set the Vercel function region to `cle1` so it runs near Neon.

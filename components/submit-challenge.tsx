@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, Lock, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock } from "lucide-react";
 import type { Lab } from "@/lib/demo-data";
-
-const MAX_LENGTH = 500;
+import { AreaPicker, Counter, Field, inputClass, MAX_LENGTH } from "@/components/form";
 
 type Props = {
   defaults: {
@@ -27,7 +26,6 @@ export function SubmitChallenge({ defaults, areaOptions, matchedLabs, children }
   const [submitted, setSubmitted] = useState(false);
 
   const canSubmit = problem.trim() !== "" && goal.trim() !== "" && areas.length > 0;
-  const remainingAreas = areaOptions.filter((a) => !areas.includes(a));
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -70,43 +68,7 @@ export function SubmitChallenge({ defaults, areaOptions, matchedLabs, children }
           </Field>
 
           <Field label="Research Areas" required>
-            <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-zinc-200 px-2 py-1.5">
-              {areas.map((area) => (
-                <span
-                  key={area}
-                  className="flex items-center gap-1.5 rounded-md bg-zinc-100 px-2.5 py-1 text-sm text-zinc-700"
-                >
-                  {area}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${area}`}
-                    onClick={() => setAreas(areas.filter((a) => a !== area))}
-                    className="text-zinc-400 hover:text-zinc-700"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </span>
-              ))}
-              <label className={`relative ml-auto flex items-center ${areas.length ? "" : "flex-1"}`}>
-                <span className="sr-only">Add a research area</span>
-                <select
-                  value=""
-                  onChange={(e) => e.target.value && setAreas([...areas, e.target.value])}
-                  disabled={remainingAreas.length === 0}
-                  className={`cursor-pointer appearance-none [&>option]:text-zinc-900 bg-transparent py-1 pl-2 pr-6 text-sm outline-none ${
-                    areas.length ? "w-8 text-transparent" : "w-full text-zinc-500"
-                  }`}
-                >
-                  <option value="">{areas.length ? "" : "Select areas"}</option>
-                  {remainingAreas.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-1 size-4 text-zinc-500" />
-              </label>
-            </div>
+            <AreaPicker areas={areas} options={areaOptions} onChange={setAreas} />
             <p className="mt-1.5 text-xs text-zinc-500">Add relevant research areas to get better matches.</p>
           </Field>
 
@@ -251,38 +213,5 @@ function MatchingLabs({
         </>
       )}
     </section>
-  );
-}
-
-const inputClass =
-  "w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/15";
-
-function Field({
-  label,
-  htmlFor,
-  required,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  required?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-zinc-900">
-        {label}
-        {required && <span className="text-brand"> *</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function Counter({ value }: { value: string }) {
-  return (
-    <p className="mt-1 text-right text-xs text-zinc-400">
-      {value.length}/{MAX_LENGTH}
-    </p>
   );
 }
