@@ -10,7 +10,8 @@ test.describe("Match Details (company)", () => {
   test("shows the lab that expressed interest and why it matched", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Applied AI Lab" })).toBeVisible();
     await expect(page.getByText("95% match")).toBeVisible();
-    await expect(page.getByText("Interested in your challenge")).toBeVisible();
+    // Changed Dec 3: the status pill is gone; the chat banner and progress strip say where it stands.
+    await expect(page.getByText("Dr. Morgan expressed interest in your challenge")).toBeVisible();
     await expect(page.getByText("Dr. Morgan expressed interest in your challenge")).toBeVisible();
     await expect(page.getByText(/I saw your challenge on reducing false positives/)).toBeVisible();
 
@@ -92,7 +93,7 @@ test.describe("Match Details before the lab says yes (company)", () => {
   test("shows the lab as waiting and locks chat and invites", async ({ page }) => {
     await page.goto("/matches/m2");
     await expect(page.getByRole("heading", { name: "NYU Medical Imaging Lab" })).toBeVisible();
-    await expect(page.getByText("Waiting for the lab to respond")).toBeVisible();
+    // Changed Dec 3: the "Waiting for the lab to respond" pill is gone; the chat banner says it.
     await expect(page.getByText("Waiting for Dr. Torres to respond")).toBeVisible();
     await expect(page.getByText("Interested in your challenge")).toHaveCount(0);
     await expect(page.getByPlaceholder(/Write a message/)).toHaveCount(0);

@@ -9,7 +9,7 @@ import { getLabId } from "@/lib/role";
 export default function NewMatchesPage() {
   return (
     <>
-      <PageHeader title="New Matches" subtitle="Company challenges we matched to your lab." />
+      <PageHeader title="New Matches" />
       <main className="p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading challenges...</p>}>
           <Recommendations />

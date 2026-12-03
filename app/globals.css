@@ -1,10 +1,24 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-brand: #b31b1b;
-  --color-brand-50: #fdf3f3;
+  /* The accent follows the side you're viewing (see :root rules below). */
+  --color-brand: var(--side);
+  --color-brand-50: var(--side-50);
+  --color-logo: #b31b1b;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Company side: red. Researcher side: indigo. The sidebar marks the side with data-side,
+   so both sides use the same components and only the accent changes. */
+:root {
+  --side: #b31b1b;
+  --side-50: #fdf3f3;
+}
+
+:root:has([data-side="researcher"]) {
+  --side: #4338ca;
+  --side-50: #eef2ff;
 }
 
 body {

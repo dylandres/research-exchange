@@ -5,7 +5,7 @@ import { getCompanyId, getLabId, getRole } from "@/lib/role";
 import { AccountMenu, type Account } from "@/components/account-menu";
 import { RoleSwitcher } from "@/components/role-switcher";
 
-type Heading = { title: string; subtitle: string };
+type Heading = { title: string };
 
 const initials = (name: string) =>
   name
@@ -37,25 +37,20 @@ async function HeaderControls() {
   );
 }
 
-function HeadingText({ title, subtitle }: Heading) {
-  return (
-    <div>
-      <h1 className="text-xl font-semibold text-zinc-900">{title}</h1>
-      <p className="text-sm text-zinc-500">{subtitle}</p>
-    </div>
-  );
+function HeadingText({ title }: Heading) {
+  return <h1 className="text-xl font-semibold text-zinc-900">{title}</h1>;
 }
 
 async function RoleHeading({ byRole }: { byRole: Record<Role, Heading> }) {
   return <HeadingText {...byRole[await getRole()]} />;
 }
 
-// Pass `title` and `subtitle`, or `byRole` for a page whose heading depends on the role.
+// Pass `title`, or `byRole` for a page whose heading depends on the role.
 export function PageHeader(props: Heading | { byRole: Record<Role, Heading> }) {
   return (
     <header className="flex items-center justify-between gap-6 border-b border-zinc-200 bg-white px-8 py-5">
       {"byRole" in props ? (
-        <Suspense fallback={<div className="h-12" />}>
+        <Suspense fallback={<div className="h-7" />}>
           <RoleHeading byRole={props.byRole} />
         </Suspense>
       ) : (

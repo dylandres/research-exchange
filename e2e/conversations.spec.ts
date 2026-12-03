@@ -66,7 +66,8 @@ test.describe("Conversations (researcher)", () => {
 
   test("keeps an unanswered challenge locked", async ({ page }) => {
     await page.goto("/matches/m4");
-    await expect(page.getByText("Not answered yet")).toBeVisible();
+    // Changed Dec 3: the "Not answered yet" pill is gone; the chat banner says it.
+    await expect(page.getByText("You haven't answered this challenge yet")).toBeVisible();
     await expect(page.getByPlaceholder(/Write a message/)).toHaveCount(0);
     await page.getByRole("main").getByRole("link", { name: "New Matches" }).click();
     await expect(page).toHaveURL(/\/challenges$/);

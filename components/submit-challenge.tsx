@@ -120,7 +120,7 @@ export function SubmitChallenge({ defaults, areaOptions, children }: Props) {
             {!pending && !notified && <ArrowRight className="size-4" />}
           </button>
           {error && (
-            <p role="alert" className="text-sm text-brand">
+            <p role="alert" className="text-sm text-red-700">
               {error}
             </p>
           )}
@@ -128,7 +128,7 @@ export function SubmitChallenge({ defaults, areaOptions, children }: Props) {
       </form>
 
       <div className="flex min-w-0 flex-col gap-6">
-        <MatchingLabs labs={notified} selectedAreas={areas} />
+        {notified && <MatchingLabs labs={notified} selectedAreas={areas} />}
         {children}
       </div>
     </div>
@@ -217,10 +217,10 @@ function MatchingLabs({ labs, selectedAreas }: { labs: Lab[] | null; selectedAre
                     {lab.areas.map((area) => (
                       <span
                         key={area}
-                        className={`rounded-full border px-2.5 py-0.5 text-xs text-brand ${
+                        className={`rounded-full border px-2.5 py-0.5 text-xs ${
                           selectedAreas.includes(area)
-                            ? "border-brand bg-brand-50"
-                            : "border-transparent bg-brand-50"
+                            ? "border-brand bg-brand-50 text-brand"
+                            : "border-transparent bg-zinc-100 text-zinc-700"
                         }`}
                       >
                         {area}

@@ -135,8 +135,8 @@ function ChallengeCard({
           {challenge.tags.map((tag) => (
             <span
               key={tag}
-              className={`rounded-full border px-2.5 py-0.5 text-xs text-brand ${
-                labAreas.includes(tag) ? "border-brand bg-brand-50" : "border-transparent bg-brand-50"
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                labAreas.includes(tag) ? "border-brand bg-brand-50 text-brand" : "border-transparent bg-zinc-100 text-zinc-700"
               }`}
             >
               {tag}

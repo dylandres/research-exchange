@@ -34,7 +34,7 @@ Screens (no longer tied to the mockups; each page does one job):
 - `next.config.ts`: redirects `/` to the role's home screen based on the cookie.
 - `components/`: `sidebar`, `sidebar-nav`, `page-header` (pass `byRole` when the heading depends on the role), `role-switcher`, `account-menu`, `auto-refresh`.
 - Screens are a server page that loads data plus a client component for the interactive part (`submit-challenge`, `browse-challenges` (New Matches), `match-details` (used by both sides), `lab-profile-form`). Shared pieces: `form` (fields, counter, area picker), `collaboration-steps`, `assurance-card`.
-- Styling: Tailwind v4. Brand colors are defined in `app/globals.css` (`brand`, `brand-50`) and icons come from `lucide-react`.
+- Styling: Tailwind v4, icons from `lucide-react`. `brand` / `brand-50` in `app/globals.css` are the **side's accent**: red for companies, indigo for researchers, switched by the sidebar's `data-side` label. Use `brand` for the main action and highlights; tags are grey unless they're shared areas. The logo uses `text-logo` (always red), and errors and required marks use `red-700` so they stay red on the researcher side.
 
 ## Gotchas
 

@@ -10,7 +10,7 @@ import { getLabId, getRole } from "@/lib/role";
 export default function LabProfilePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
-      <PageHeader title="Lab Profile" subtitle="What the lab works on and how it collaborates." />
+      <PageHeader title="Lab Profile" />
       <main className="p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading lab...</p>}>
           <LabProfile params={params} />
@@ -49,7 +49,7 @@ async function LabProfile({ params }: { params: Promise<{ id: string }> }) {
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {lab.areas.map((area) => (
-                <span key={area} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand">
+                <span key={area} className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700">
                   {area}
                 </span>
               ))}

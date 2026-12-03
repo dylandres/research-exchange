@@ -1,15 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { CalendarDays, CheckCircle2, Clock, Lock, Send, Video } from "lucide-react";
+import {
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Lock,
+  Send,
+  Video,
+} from "lucide-react";
 import { sendIntroInvite, sendMessage } from "@/app/actions";
 import type { MatchStatus, Role } from "@/lib/demo-data";
 import { currentStep, isConversationOpen, pipelineSteps } from "@/lib/pipeline";
 import { RoleChangedNotice } from "@/components/auto-refresh";
 import { StepList } from "@/components/collaboration-steps";
 
-export type ChatMessage = { id: string; from: Role; body: string; date?: string; time: string };
+export type ChatMessage = {
+  id: string;
+  from: Role;
+  body: string;
+  date?: string;
+  time: string;
+};
 export type Slot = { id: string; day: string; time: string };
 
 type Props = {
@@ -18,7 +37,12 @@ type Props = {
   identity: string; // who the page was shown as (getIdentity), checked again on every send
   status: MatchStatus;
   // The other side of the conversation.
-  counterpart: { name: string; subtitle: string; initials: string; shortName: string };
+  counterpart: {
+    name: string;
+    subtitle: string;
+    initials: string;
+    shortName: string;
+  };
   messages: ChatMessage[];
   slots: Slot[]; // times the company can offer (unused for the researcher)
   invite: Slot | null; // the latest invite sent, if any
@@ -29,8 +53,16 @@ type Props = {
 };
 
 const quickReplies: Record<Role, string[]> = {
-  company: ["Propose an intro call", "Ask about approach", "Explain data access"],
-  researcher: ["Share relevant work", "Ask about the data", "Confirm the intro call"],
+  company: [
+    "Propose an intro call",
+    "Ask about approach",
+    "Explain data access",
+  ],
+  researcher: [
+    "Share relevant work",
+    "Ask about the data",
+    "Confirm the intro call",
+  ],
 };
 
 export function MatchDetails({
@@ -47,10 +79,13 @@ export function MatchDetails({
   children,
 }: Props) {
   // Saved messages and invites come from the server; new ones show right away while they save.
-  const [chat, addMessage] = useOptimistic(messages, (list: ChatMessage[], body: string) => [
-    ...list,
-    { id: `pending-${list.length}`, from: viewer, body, time: "Sending..." },
-  ]);
+  const [chat, addMessage] = useOptimistic(
+    messages,
+    (list: ChatMessage[], body: string) => [
+      ...list,
+      { id: `pending-${list.length}`, from: viewer, body, time: "Sending..." },
+    ],
+  );
   const [invited, setOptimisticInvite] = useOptimistic(invite);
   const [, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
@@ -80,17 +115,24 @@ export function MatchDetails({
     if (!slot) return;
     startTransition(async () => {
       setOptimisticInvite(slot);
-      addMessage(`Intro call invite: ${slot.day}, ${slot.time} · 30 minutes · Video call`);
+      addMessage(
+        `Intro call invite: ${slot.day}, ${slot.time} · 30 minutes · Video call`,
+      );
       const result = await sendIntroInvite(matchId, slot.id, identity);
       if (result.error === "role") setRoleChanged(true);
     });
   };
 
-  const steps = pipelineSteps.map((s, i) =>
-    i === 2 && open
-      ? { ...s, description: invited ? `Invite sent for ${invited.day}, ${invited.time}` : "Not scheduled yet" }
-      : s,
-  );
+  // Compact strip: step names only, plus the intro call's status once the conversation is open.
+  const steps = pipelineSteps.map((s, i) => ({
+    title: s.title,
+    description:
+      i === 2 && open
+        ? invited
+          ? `Invite sent for ${invited.day}, ${invited.time}`
+          : "Not scheduled yet"
+        : "",
+  }));
 
   const banner = open
     ? isCompany
@@ -107,45 +149,42 @@ export function MatchDetails({
       <div className="flex min-w-0 flex-col gap-6">
         <section className="rounded-xl border border-zinc-200 bg-white p-6">
           <div className="flex flex-col gap-5 sm:flex-row">
-            <div className="min-w-0 flex-1">
-              {summary}
-              <p
-                className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-                  open ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"
-                }`}
-              >
-                <span className={`size-1.5 rounded-full ${open ? "bg-emerald-600" : "bg-zinc-400"}`} />
-                {open
-                  ? isCompany
-                    ? "Interested in your challenge"
-                    : "You said yes"
-                  : isCompany
-                    ? "Waiting for the lab to respond"
-                    : "Not answered yet"}
-              </p>
-            </div>
+            {/* Where the match stands is shown by the progress strip and the chat banner. */}
+            <div className="min-w-0 flex-1">{summary}</div>
 
-            <div className="flex shrink-0 flex-col gap-2 sm:w-40">
-              {isCompany && (
-                <button
-                  type="button"
-                  disabled={!open}
-                  title={open ? undefined : "Available once the lab says yes"}
-                  onClick={() => {
-                    slotsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    slotsRef.current?.querySelector("button")?.focus({ preventScroll: true });
-                  }}
-                  className="flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <CalendarDays className="size-4" />
-                  Schedule Intro Call
-                </button>
-              )}
-              {links}
-            </div>
+            {(isCompany || links) && (
+              <div className="flex shrink-0 flex-col gap-2 sm:w-40">
+                {isCompany && (
+                  <button
+                    type="button"
+                    disabled={!open}
+                    title={open ? undefined : "Available once the lab says yes"}
+                    onClick={() => {
+                      slotsRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      });
+                      slotsRef.current
+                        ?.querySelector("button")
+                        ?.focus({ preventScroll: true });
+                    }}
+                    className="flex items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <CalendarDays className="size-4" />
+                    Schedule Intro Call
+                  </button>
+                )}
+                {links}
+              </div>
+            )}
           </div>
 
-          <StepList steps={steps} current={step} className="mt-6 border-t border-zinc-100 pt-6" />
+          <StepList
+            steps={steps}
+            current={step}
+            compact
+            className="mt-6 border-t border-zinc-100 pt-6"
+          />
         </section>
 
         {children}
@@ -166,7 +205,9 @@ export function MatchDetails({
           <div className="flex flex-col gap-3 p-4">
             <p
               className={`self-center rounded-full px-3 py-1 text-xs ${
-                open ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"
+                open
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-zinc-100 text-zinc-600"
               }`}
             >
               {banner}
@@ -182,12 +223,18 @@ export function MatchDetails({
                   )}
                   <p
                     className={`max-w-[85%] whitespace-pre-line rounded-xl px-3.5 py-2.5 text-sm ${
-                      mine ? "self-end bg-brand text-white" : "self-start bg-zinc-100 text-zinc-800"
+                      mine
+                        ? "self-end bg-brand-50 text-zinc-900"
+                        : "self-start bg-zinc-100 text-zinc-800"
                     }`}
                   >
                     {m.body}
                   </p>
-                  <p className={`text-xs text-zinc-400 ${mine ? "self-end" : ""}`}>{m.time}</p>
+                  <p
+                    className={`text-xs text-zinc-400 ${mine ? "self-end" : ""}`}
+                  >
+                    {m.time}
+                  </p>
                 </div>
               );
             })}
@@ -241,18 +288,24 @@ export function MatchDetails({
               </div>
               <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
                 <Lock className="size-3.5 shrink-0" />
-                Keep messages to the problem statement. Share data only after an NDA is signed.
+                Keep messages to the problem statement. Share data only after an
+                NDA is signed.
               </p>
             </form>
           ) : (
             <p className="mt-auto flex items-center gap-2 border-t border-zinc-100 p-4 text-sm text-zinc-500">
               <Lock className="size-4 shrink-0" />
               {isCompany ? (
-                <>The conversation opens when {counterpart.shortName} says yes.</>
+                <>
+                  The conversation opens when {counterpart.shortName} says yes.
+                </>
               ) : (
                 <>
                   Say yes on{" "}
-                  <Link href="/challenges" className="font-medium text-brand hover:underline">
+                  <Link
+                    href="/challenges"
+                    className="font-medium text-brand hover:underline"
+                  >
                     New Matches
                   </Link>{" "}
                   to start the conversation.
@@ -263,25 +316,31 @@ export function MatchDetails({
         </section>
 
         <section className="rounded-xl border border-zinc-200 bg-white p-4">
-          <h2 className="font-semibold text-zinc-900">{isCompany ? "Propose an intro call" : "Intro call"}</h2>
+          <h2 className="font-semibold text-zinc-900">
+            {isCompany ? "Propose an intro call" : "Intro call"}
+          </h2>
 
           {!isCompany ? (
             invited ? (
-              <p role="status" className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
+              <p
+                role="status"
+                className="mt-3 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700"
+              >
                 <CalendarDays className="size-5 shrink-0 text-emerald-700" />
                 <span>
                   {counterpart.shortName} proposed{" "}
                   <span className="font-semibold text-zinc-900">
                     {invited.day}, {invited.time}
                   </span>{" "}
-                  · 30 minutes · Video call. Reply in the chat to confirm or suggest another time.
+                  · 30 minutes · Video call. Reply in the chat to confirm or
+                  suggest another time.
                 </span>
               </p>
             ) : (
               <p className="mt-1 flex gap-2 text-sm text-zinc-500">
                 <Clock className="mt-0.5 size-4 shrink-0" />
-                No call proposed yet. {counterpart.shortName} will propose a time here, or you can suggest
-                one in the chat.
+                No call proposed yet. {counterpart.shortName} will propose a
+                time here, or you can suggest one in the chat.
               </p>
             )
           ) : !open ? (
@@ -290,22 +349,32 @@ export function MatchDetails({
               You can propose a time once {counterpart.shortName} says yes.
             </p>
           ) : invited ? (
-            <p role="status" className="mt-4 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700">
+            <p
+              role="status"
+              className="mt-4 flex gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-zinc-700"
+            >
               <CheckCircle2 className="size-5 shrink-0 fill-emerald-600 text-white" />
               <span>
                 Invite sent for{" "}
                 <span className="font-semibold text-zinc-900">
                   {invited.day}, {invited.time}
                 </span>
-                . You&apos;ll see {counterpart.shortName}&apos;s reply in the chat.
+                . You&apos;ll see {counterpart.shortName}&apos;s reply in the
+                chat.
               </span>
             </p>
           ) : (
             <>
               <p className="mt-0.5 text-sm text-zinc-500">
-                Pick a time. {counterpart.shortName} gets an invite in this conversation.
+                Pick a time. {counterpart.shortName} gets an invite in this
+                conversation.
               </p>
-              <div ref={slotsRef} role="radiogroup" aria-label="Intro call times" className="mt-4 grid grid-cols-3 gap-2">
+              <div
+                ref={slotsRef}
+                role="radiogroup"
+                aria-label="Intro call times"
+                className="mt-4 grid grid-cols-3 gap-2"
+              >
                 {slots.map((slot) => {
                   const on = slot.id === slotId;
                   return (
@@ -316,7 +385,9 @@ export function MatchDetails({
                       aria-checked={on}
                       onClick={() => setSlotId(slot.id)}
                       className={`rounded-lg border px-2 py-2 text-center text-sm ${
-                        on ? "border-brand bg-brand-50 text-brand" : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                        on
+                          ? "border-brand bg-brand-50 text-brand"
+                          : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                       }`}
                     >
                       <span className="block font-medium">{slot.day}</span>

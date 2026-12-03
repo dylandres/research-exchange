@@ -24,7 +24,7 @@ export function Field({
     <div>
       <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-zinc-900">
         {label}
-        {required && <span className="text-brand"> *</span>}
+        {required && <span className="text-red-700"> *</span>}
       </label>
       {children}
     </div>

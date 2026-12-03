@@ -40,8 +40,8 @@ export default function MatchPage({ params }: { params: Promise<{ id: string }> 
     <>
       <PageHeader
         byRole={{
-          company: { title: "Match Details", subtitle: "Review the lab and start the conversation." },
-          researcher: { title: "Conversation", subtitle: "The company's challenge and your chat." },
+          company: { title: "Match Details" },
+          researcher: { title: "Conversation" },
         }}
       />
       <main className="p-8">
@@ -166,7 +166,7 @@ function LabSummary({ lab, score }: { lab: Lab; score: number }) {
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {lab.areas.map((area) => (
-            <span key={area} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand">
+            <span key={area} className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700">
               {area}
             </span>
           ))}

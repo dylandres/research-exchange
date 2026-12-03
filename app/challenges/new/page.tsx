@@ -34,7 +34,6 @@ export default function SubmitChallengePage() {
     <>
       <PageHeader
         title="Submit a Research Challenge"
-        subtitle="Connect your technical challenge to academic expertise."
       />
       <main className="p-8">
         <Suspense fallback={<p className="text-sm text-zinc-500">Loading...</p>}>

@@ -18,8 +18,8 @@ export default function MatchesPage() {
     <>
       <PageHeader
         byRole={{
-          company: { title: "My Challenges", subtitle: "The labs matched to each challenge." },
-          researcher: { title: "Conversations", subtitle: "Challenges you said yes to." },
+          company: { title: "My Challenges" },
+          researcher: { title: "Conversations" },
         }}
       />
       <main className="p-8">

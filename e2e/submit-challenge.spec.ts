@@ -12,7 +12,8 @@ test.describe("Submit a Research Challenge", () => {
     await expect(page.locator("#goal")).toHaveValue("- False positives < 40%\n- Sensitivity > 95%");
     await expect(page.getByRole("button", { name: "Remove Computer Vision" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove Medical Imaging" })).toBeVisible();
-    await expect(page.getByText("Submit your challenge to see which labs we share it with.")).toBeVisible();
+    // Changed Dec 3: no empty "Matching Labs" card before submitting; it appears with the results.
+    await expect(page.getByRole("heading", { name: "Matching Labs" })).toHaveCount(0);
   });
 
   test("requires a problem statement, a goal and a research area", async ({ page }) => {
@@ -43,6 +44,7 @@ test.describe("Submit a Research Challenge", () => {
 
     await expect(page.getByRole("status")).toContainText("Challenge submitted");
     await expect(page.getByRole("status")).toContainText("2 labs");
+    await expect(page.getByRole("heading", { name: "Matching Labs" })).toBeVisible();
     const notified = page.getByRole("listitem").filter({ hasText: "Notified" });
     await expect(notified).toHaveCount(2);
     await expect(notified.nth(0)).toContainText("Applied AI Lab");
