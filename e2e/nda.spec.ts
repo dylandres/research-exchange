@@ -62,6 +62,10 @@ test.describe("in scoping", () => {
 
     // The company sees the lab's signature live, and the data form unlocks.
     await expect(nda(page)).toContainText("Signed by Dr. Alex Morgan", { timeout: 10_000 });
+    // Once both signed, the terms fold away behind "Read the terms".
+    await expect(nda(page).getByText("Each side keeps the other's confidential information")).toBeHidden();
+    await nda(page).getByText("Read the terms").click();
+    await expect(nda(page).getByText("Each side keeps the other's confidential information")).toBeVisible();
     await dataCard(page).getByLabel("What data exists").fill("10k labeled chest X-rays from 3 sites");
     await dataCard(page).getByLabel("How it's accessed").fill("A workspace in our cloud");
     await dataCard(page).getByRole("button", { name: "Save Data Details" }).click();

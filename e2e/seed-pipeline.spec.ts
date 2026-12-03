@@ -34,7 +34,9 @@ test("Clause AI's project with Dr. Okafor is running", async ({ page }) => {
   await expect(project(page)).toContainText("1 of 4 milestones confirmed");
   await expect(project(page)).toContainText("Baseline report: 91% of obligations found");
   await expect(page.getByRole("region", { name: "Scope" })).toContainText("You both accepted version 1");
-  // The NDA and data details stay visible in the project.
+  // The project comes first; the NDA and data details stay visible below it.
+  const top = async (name: string) => (await page.getByRole("region", { name }).boundingBox())!.y;
+  expect(await top("Project")).toBeLessThan(await top("NDA"));
   await expect(page.getByRole("region", { name: "NDA" })).toContainText("Signed by Omar Haddad");
   await expect(page.getByRole("region", { name: "Data details" }).getByLabel("What data exists")).toHaveValue(
     /2,400 signed vendor/,

@@ -151,18 +151,6 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
           </Link>
         }
       >
-        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
-          <NdaCard
-            matchId={match.id}
-            status={match.status}
-            viewer="company"
-            identity={identity}
-            viewerName={company?.contact ?? ""}
-            counterpart={shortName(lab.lead)}
-            signatures={nda.signatures}
-            data={nda.data}
-          />
-        )}
         {(match.status === "project" || match.status === "completed") && (
           <ProjectCard
             matchId={match.id}
@@ -175,6 +163,18 @@ async function CompanyMatch({ id, identity }: { id: string; identity: string }) 
             milestones={project.milestones}
             reviews={project.reviews}
             now={new Date().toISOString()}
+          />
+        )}
+        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
+          <NdaCard
+            matchId={match.id}
+            status={match.status}
+            viewer="company"
+            identity={identity}
+            viewerName={company?.contact ?? ""}
+            counterpart={shortName(lab.lead)}
+            signatures={nda.signatures}
+            data={nda.data}
           />
         )}
         {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
@@ -248,18 +248,6 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
         }}
         summary={<ChallengeSummary challenge={challenge} company={company} score={match.score} />}
       >
-        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
-          <NdaCard
-            matchId={match.id}
-            status={match.status}
-            viewer="researcher"
-            identity={identity}
-            viewerName={lab.lead}
-            counterpart={shortName(company.contact)}
-            signatures={nda.signatures}
-            data={nda.data}
-          />
-        )}
         {(match.status === "project" || match.status === "completed") && (
           <ProjectCard
             matchId={match.id}
@@ -272,6 +260,18 @@ async function LabMatch({ id, identity }: { id: string; identity: string }) {
             milestones={project.milestones}
             reviews={project.reviews}
             now={new Date().toISOString()}
+          />
+        )}
+        {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (
+          <NdaCard
+            matchId={match.id}
+            status={match.status}
+            viewer="researcher"
+            identity={identity}
+            viewerName={lab.lead}
+            counterpart={shortName(company.contact)}
+            signatures={nda.signatures}
+            data={nda.data}
           />
         )}
         {(match.status === "scoping" || match.status === "project" || match.status === "completed") && (

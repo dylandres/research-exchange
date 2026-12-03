@@ -54,6 +54,19 @@ export function NdaCard({ matchId, status, viewer, identity, viewerName, counter
     });
 
   const hasData = Object.values(data).some(Boolean);
+  const terms = (
+    <>
+      <ul className="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-sm text-zinc-700">
+        {ndaTerms.map((term) => (
+          <li key={term}>{term}</li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-zinc-500">
+        Research Exchange&apos;s plain-language template. Signing records your name and the date; it isn&apos;t a legal
+        e-signature, and your university may ask for its own agreement.
+      </p>
+    </>
+  );
 
   return (
     <>
@@ -63,18 +76,20 @@ export function NdaCard({ matchId, status, viewer, identity, viewerName, counter
           <h2 className="text-lg font-semibold text-zinc-900">Mutual NDA</h2>
         </div>
         <p className="mt-1 text-sm text-zinc-500">
-          Sign before sharing anything confidential. Once you both sign, {viewer === "company" ? "you" : counterpart}{" "}
-          can share data details for this project.
+          {both
+            ? "You both signed, so confidential details can be shared for this project."
+            : `Sign before sharing anything confidential. Once you both sign, ${
+                viewer === "company" ? "you" : counterpart
+              } can share data details for this project.`}
         </p>
-        <ul className="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-sm text-zinc-700">
-          {ndaTerms.map((term) => (
-            <li key={term}>{term}</li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs text-zinc-500">
-          Research Exchange&apos;s plain-language template. Signing records your name and the date; it isn&apos;t a
-          legal e-signature, and your university may ask for its own agreement.
-        </p>
+        {both ? (
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer font-medium text-brand">Read the terms</summary>
+            {terms}
+          </details>
+        ) : (
+          terms
+        )}
 
         <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
           {(["company", "researcher"] as const).map((side) => (
