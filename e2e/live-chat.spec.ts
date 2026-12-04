@@ -13,7 +13,9 @@ test("each side sees the other's messages without reloading", async ({ page, bro
 
   await labPage.getByPlaceholder(/Write a message/).fill("Live from the lab");
   await labPage.keyboard.press("Enter");
-  await expect.poll(async () => (await db.sql(`SELECT id FROM messages WHERE body = 'Live from the lab'`)).length).toBe(1);
+  await expect
+    .poll(async () => (await db.sql(`SELECT id FROM messages WHERE body = 'Live from the lab'`)).length)
+    .toBe(1);
   await expect(page.getByText("Live from the lab")).toBeVisible({ timeout: 10_000 });
 
   await page.getByPlaceholder(/Write a message/).fill("Live from the company");
@@ -49,7 +51,9 @@ test("stops a tab whose role was switched in another tab", async ({ page, db }) 
   await other.getByRole("button", { name: "Researcher" }).click();
   await expect(other).toHaveURL(/\/challenges$/);
 
-  await expect(page.getByRole("alert").filter({ hasText: "You switched roles or accounts in another tab." })).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page.getByRole("alert").filter({ hasText: "You switched roles or accounts in another tab." }),
+  ).toBeVisible({ timeout: 10_000 });
   // Changed Dec 3 (#10): the richer seed data has company messages on other matches, so check m1 only.
   expect(await db.sql(`SELECT id FROM messages WHERE sender = 'company' AND match_id = 'm1'`)).toHaveLength(0);
 
@@ -70,7 +74,7 @@ test("the company sees a lab say yes without reloading", async ({ page, browser 
     .getByRole("link")
     .filter({ hasText: "Applied AI Lab" });
   await expect(row).toContainText("Notified");
-  await expect(navBadge(page, "My Challenges")).toHaveText("1");
+  await expect(navBadge(page, "My Challenges")).toHaveText("2");
 
   const lab = await browser.newContext();
   const labPage = await lab.newPage();
@@ -83,14 +87,14 @@ test("the company sees a lab say yes without reloading", async ({ page, browser 
     .click();
 
   await expect(row).toContainText("Interested", { timeout: 10_000 });
-  await expect(navBadge(page, "My Challenges")).toHaveText("2");
+  await expect(navBadge(page, "My Challenges")).toHaveText("3");
   await lab.close();
 });
 
 test("the lab sees a new challenge without reloading", async ({ page, browser }) => {
   await asRole(page, "researcher");
   await page.goto("/challenges");
-  await expect(navBadge(page, "New Matches")).toHaveText("2");
+  await expect(navBadge(page, "New Matches")).toHaveText("1");
 
   const company = await browser.newContext();
   const companyPage = await company.newPage();
@@ -100,7 +104,7 @@ test("the lab sees a new challenge without reloading", async ({ page, browser })
   await expect(companyPage.getByRole("status")).toContainText("Challenge submitted");
 
   await expect(page.getByText("Explain each alert to radiologists")).toBeVisible({ timeout: 10_000 });
-  await expect(navBadge(page, "New Matches")).toHaveText("3");
+  await expect(navBadge(page, "New Matches")).toHaveText("2");
   await company.close();
 });
 
@@ -119,9 +123,26 @@ test("the lab sees an intro-call invite without reloading", async ({ page, brows
 
   await expect(page.getByRole("status")).toContainText(`Dylan proposed ${formatSlot(first)}`, { timeout: 10_000 });
   await expect(page.getByText(`Intro call invite: ${formatSlot(first)}`)).toBeVisible();
-  await expect(page.getByRole("list", { name: "Progress" }).locator('[aria-current="step"]')).toContainText("Intro Call");
+  await expect(page.getByRole("list", { name: "Progress" }).locator('[aria-current="step"]')).toContainText(
+    "Intro Call",
+  );
 
   await page.getByRole("main").getByRole("link", { name: "Conversations" }).click();
   await expect(page.getByRole("main").getByRole("link").first()).toContainText("Intro call invite received");
   await company.close();
+});
+
+// New Dec 4, for the demo recording: every chat message shows the same fixed date and time.
+test("chat messages show a fixed date and time", async ({ page, db }) => {
+  await page.goto("/matches/m8");
+  await page.getByPlaceholder(/Write a message/).fill("Fixed time check");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect
+    .poll(async () => (await db.sql(`SELECT 1 FROM messages WHERE body = 'Fixed time check'`)).length)
+    .toBe(1);
+  await page.reload();
+  const chat = page.getByRole("main");
+  await expect(chat.getByText("Thu, Dec 3", { exact: true })).toHaveCount(1);
+  // The two seed messages and the new one.
+  await expect(chat.getByText("11:04 PM", { exact: true })).toHaveCount(3);
 });

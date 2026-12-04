@@ -70,7 +70,7 @@ test("deliver, ask for changes, confirm, complete and review", async ({ page, br
   // The company sees it in the list and asks for changes.
   await page.goto("/matches");
   await expect(page.getByRole("listitem").filter({ hasText: "Applied AI Lab" })).toContainText("Milestone to confirm");
-  await expect(navBadge(page, "My Challenges")).toHaveText("1");
+  await expect(navBadge(page, "My Challenges")).toHaveText("2");
   await page.goto("/matches/m1");
   await expect(milestone(page, 1)).toContainText("https://example.org/baseline");
   await expect(project(page).getByRole("button", { name: /^Deliver/ })).toHaveCount(0);

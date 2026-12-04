@@ -42,7 +42,7 @@ test.describe("in scoping", () => {
 
   test("both sign, then the company shares data details only this lab sees", async ({ page, browser, db }) => {
     await page.goto("/matches/m1");
-    await expect(navBadge(page, "My Challenges")).toHaveText("1");
+    await expect(navBadge(page, "My Challenges")).toHaveText("2");
     await expect(dataCard(page)).toContainText("Unlocks once you both sign the NDA");
     await sign(page);
     await expect(nda(page).getByRole("status")).toHaveText("You signed. Waiting for Dr. Morgan to sign.");

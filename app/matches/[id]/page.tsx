@@ -50,18 +50,20 @@ const shortName = (name: string) => {
   return /^(Dr\.|Prof\.)$/.test(words[0]) ? `${words[0]} ${words.at(-1)}` : words[0];
 };
 
-// Show a date line above the first message of each day.
+// Dec 4, for the demo recording: every chat message shows this fixed date and time instead of
+// when it was really sent. Delete these two lines (and use formatDay/formatTime) to undo.
+const CHAT_DAY = "Thu, Dec 3";
+const CHAT_TIME = "11:04 PM";
+
+// Show a date line above the first message.
 const toChat = (messages: Message[]): ChatMessage[] =>
-  messages.map((m, i) => {
-    const day = formatDay(m.sentAt);
-    return {
-      id: m.id,
-      from: m.from,
-      body: m.body,
-      date: i === 0 || formatDay(messages[i - 1].sentAt) !== day ? day : undefined,
-      time: formatTime(m.sentAt),
-    };
-  });
+  messages.map((m, i) => ({
+    id: m.id,
+    from: m.from,
+    body: m.body,
+    date: i === 0 ? CHAT_DAY : undefined,
+    time: CHAT_TIME,
+  }));
 
 export default function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   return (

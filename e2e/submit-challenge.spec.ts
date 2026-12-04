@@ -74,7 +74,7 @@ test.describe("Submit a Research Challenge", () => {
     // waiting for Dr. Morgan's answer, so the lab's New Matches count goes from 2 to 3.
     await asRole(page, "researcher");
     await page.goto("/challenges");
-    await expect(navBadge(page, "New Matches")).toHaveText("3");
+    await expect(navBadge(page, "New Matches")).toHaveText("2");
   });
 
   test("says the team will match by hand when no lab fits", async ({ page, db }) => {

@@ -45,8 +45,9 @@ test.describe("sidebar", () => {
     // Changed Dec 3 (#16 part D): both sides gained a Projects item.
     await expect(nav.getByRole("link")).toHaveText(["New Challenge", /^My Challenges/, "Projects", "Company Profile"]);
     await expect(nav.getByRole("link", { name: "New Challenge" })).toHaveAttribute("aria-current", "page");
-    // Seed: one lab (Dr. Morgan) said yes and is waiting.
-    await expect(navBadge(page, "My Challenges")).toHaveText("1");
+    // Seed: Dr. Morgan said yes and is waiting, and Meridian's call with Dr. Okafor needs an answer
+    // (changed Dec 4: m8 moved to Meridian).
+    await expect(navBadge(page, "My Challenges")).toHaveText("2");
   });
 
   test("researcher sees New Matches, Conversations and Lab Profile, with unanswered challenges", async ({ page }) => {
@@ -54,8 +55,8 @@ test.describe("sidebar", () => {
     await page.goto("/challenges");
     const nav = page.getByRole("navigation");
     await expect(nav.getByRole("link")).toHaveText([/^New Matches/, "Conversations", "Projects", "Lab Profile"]);
-    // Seed: two challenges the lab hasn't answered.
-    await expect(navBadge(page, "New Matches")).toHaveText("2");
+    // Seed: one challenge the lab hasn't answered (changed Dec 4: smaller seed).
+    await expect(navBadge(page, "New Matches")).toHaveText("1");
   });
 
   test("the company badge drops once the company sends an invite", async ({ page, db }) => {

@@ -78,7 +78,7 @@ test.describe("Answering an intro-call invite (researcher)", () => {
     await companyPage.goto("/matches/m1");
     await expect(companyPage.getByText("Dr. Morgan asked for another time. Pick a new one.")).toBeVisible();
     // m1 now waits on the company again (it was 0 while the invite was pending).
-    await expect(navBadge(companyPage, "My Challenges")).toHaveText("1");
+    await expect(navBadge(companyPage, "My Challenges")).toHaveText("2");
     await companyPage.goto("/matches");
     await expect(companyPage.getByRole("link").filter({ hasText: "Applied AI Lab" })).toContainText(
       "New time requested",

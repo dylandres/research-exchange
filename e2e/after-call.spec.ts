@@ -31,7 +31,7 @@ test("doesn't ask until the call has ended", async ({ page, db }) => {
 test("both sides continue and the match moves to scoping", async ({ page, browser, db }) => {
   await callEnded(db);
   await page.goto("/matches/m1");
-  await expect(navBadge(page, "My Challenges")).toHaveText("1");
+  await expect(navBadge(page, "My Challenges")).toHaveText("2");
   await afterCall(page).getByRole("button", { name: "Continue to scoping" }).click();
   await expect(afterCall(page).getByRole("status")).toHaveText("You chose to continue. Waiting for Dr. Morgan.");
   await expect(page.getByText("Thanks for the call. I'd like to continue to scoping.")).toBeVisible();
