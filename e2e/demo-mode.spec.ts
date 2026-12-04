@@ -41,9 +41,9 @@ test.describe("Demo mode", () => {
 
     await resetDemo(page);
     expect(await db.sql(`SELECT 1 FROM challenges WHERE title = 'Demo challenge to reset'`)).toHaveLength(0);
-    // Changed Dec 3 (#10): the seed now has 6 challenges and 10 matches.
-    expect(await db.sql(`SELECT 1 FROM challenges`)).toHaveLength(6);
-    expect(await db.sql(`SELECT 1 FROM matches`)).toHaveLength(10);
+    // Changed Dec 4: the seed now has 3 challenges and 5 matches.
+    expect(await db.sql(`SELECT 1 FROM challenges`)).toHaveLength(3);
+    expect(await db.sql(`SELECT 1 FROM matches`)).toHaveLength(5);
   });
 
   test("reset undoes a yes, a message, an invite answer and a profile edit", async ({ page, db }) => {
@@ -51,10 +51,10 @@ test.describe("Demo mode", () => {
     await page.goto("/challenges");
     await startDemo(page);
 
-    // Say yes to Harbor's challenge (m4) and send a message.
+    // Say yes to Clause AI's challenge (m4) and send a message.
     await page
       .getByRole("listitem")
-      .filter({ has: page.getByText(/discharge notes/) })
+      .filter({ has: page.getByText(/obligation and deadline/) })
       .filter({ hasText: "% match" })
       .getByRole("button", { name: "Express Interest" })
       .click();

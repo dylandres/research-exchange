@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { intakeExamples, intakeOptions, labs } from "@/lib/demo-data";
-import { challengeDetails, cleanText, matchLabs, MAX_LENGTH, toLines } from "@/lib/matching";
+import { challengeDetails, cleanText, matchLabs, matchScore, MAX_LENGTH, toLines } from "@/lib/matching";
 
 describe("cleanText", () => {
   it("trims whitespace", () => {
@@ -101,6 +101,11 @@ describe("seed data", () => {
         expect([...challengeAreas], `${m.id}: ${area}`).toContain(area);
       }
     }
+  });
+
+  it("scores every seed match with the formula", async () => {
+    const { matches } = await import("@/lib/demo-data");
+    for (const m of matches) expect(m.score, m.id).toBe(matchScore(m.sharedAreas.length));
   });
 });
 

@@ -2,22 +2,21 @@ import type { Page } from "@playwright/test";
 import { asRole, expect, test } from "./fixtures";
 
 // New Dec 3: two seed matches further along, so a live demo can show every step.
-// m8 (Parcel Loop ↔ Prof. Reyes): the intro call was yesterday. m10 (Clause AI ↔ Dr. Okafor):
+// m8 (Meridian Health ↔ Dr. Okafor, changed Dec 4): the intro call was yesterday. m10 (Clause AI ↔ Dr. Okafor):
 // a running project with a milestone waiting for confirmation.
 
 const project = (page: Page) => page.getByRole("region", { name: "Project" });
 const banner = (page: Page) => page.getByRole("region", { name: "Demo mode" });
 
-test("Parcel Loop's call with Prof. Reyes has ended, so both sides are asked how it went", async ({ page }) => {
-  await asRole(page, "company", "parcel-loop");
+test("Meridian's call with Dr. Okafor has ended, so both sides are asked how it went", async ({ page }) => {
   await page.goto("/matches");
-  await expect(page.getByRole("link").filter({ hasText: "Robotics and Automation Lab" })).toContainText(
+  await expect(page.getByRole("link").filter({ hasText: "Language Technologies Lab" })).toContainText(
     "How did the call go?",
   );
   await page.goto("/matches/m8");
   await expect(page.getByRole("button", { name: "Continue to scoping" })).toBeVisible();
 
-  await asRole(page, "researcher", "nyu-robotics");
+  await asRole(page, "researcher", "ct-language");
   await page.goto("/matches/m8");
   await expect(page.getByRole("button", { name: "Continue to scoping" })).toBeVisible();
 });

@@ -5,6 +5,7 @@ import type { DataDetails, Signatures } from "@/lib/nda";
 import type { ScopeComment, ScopeVersion } from "@/lib/scope";
 import type { ProjectMilestone, Review } from "@/lib/project";
 import type { CallOutcome, CallStatus, Closure } from "@/lib/pipeline";
+import { matchScore } from "@/lib/matching";
 import { getCompanyId, getLabId } from "@/lib/role";
 import { bookableDays, dayTimes, nextSlots } from "@/lib/slots";
 import type { Challenge, Company, CompanyProfile, Lab, Match, Message } from "@/lib/demo-data";
@@ -295,7 +296,7 @@ export async function getReviewInbox(): Promise<{ review: boolean; items: Review
         return {
           lab,
           suggested: Boolean(match),
-          score: match?.score ?? Math.min(95, 70 + 10 * sharedAreas.length),
+          score: match?.score ?? matchScore(sharedAreas.length),
           whyMatched: match?.whyMatched ?? "",
           sharedAreas,
         };

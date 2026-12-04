@@ -5,14 +5,14 @@ test.describe("Company Profile", () => {
   test("a lab opens it from New Matches and sees it read-only", async ({ page }) => {
     await asRole(page, "researcher");
     await page.goto("/challenges");
-    await page.getByRole("link", { name: "Harbor Health Network" }).click();
-    await expect(page).toHaveURL(/\/companies\/harbor$/);
+    await page.getByRole("link", { name: "Clause AI" }).click();
+    await expect(page).toHaveURL(/\/companies\/clause$/);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { name: "Harbor Health Network" })).toBeVisible();
-    await expect(main).toContainText("runs primary care clinics in Brooklyn and Queens");
-    await expect(main).toContainText("Nonprofit · 1,200 staff");
-    await expect(main).toContainText("Grant-funded pilots up to $30k");
-    await expect(main).toContainText("None yet. This would be their first research collaboration.");
+    await expect(main.getByRole("heading", { name: "Clause AI" })).toBeVisible();
+    await expect(main).toContainText("reads commercial contracts");
+    await expect(main).toContainText("Seed · 11 people");
+    await expect(main).toContainText("$15k–$30k for a 10-week pilot");
+    await expect(main).toContainText("A capstone project with a Cornell Tech student team (2025).");
     await expect(page.getByRole("button", { name: "Save Profile" })).toHaveCount(0);
   });
 
@@ -63,7 +63,7 @@ test.describe("Company Profile", () => {
   });
 
   test("another company sees it read-only", async ({ page }) => {
-    await asRole(page, "company", "harbor");
+    await asRole(page, "company", "clause");
     await page.goto("/companies/meridian");
     await expect(page.getByRole("heading", { name: "Meridian Health" })).toBeVisible();
     await expect(page.locator("#about")).toHaveCount(0);

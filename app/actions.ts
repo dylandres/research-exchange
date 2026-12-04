@@ -14,7 +14,7 @@ import {
   type Role,
 } from "@/lib/demo-data";
 import { formatSlot } from "@/lib/format";
-import { challengeDetails, cleanText, durationLabel, matchLabs, toLines } from "@/lib/matching";
+import { challengeDetails, cleanText, durationLabel, matchLabs, matchScore, toLines } from "@/lib/matching";
 import {
   callTurn,
   canEndMatch,
@@ -256,7 +256,7 @@ export async function sendToLabs(challengeId: string, picks: { labId: string; wh
         await client.query(
           `INSERT INTO matches (challenge_id, lab_id, score, why_matched, shared_areas, source)
            VALUES ($1, $2, $3, $4, $5, $6)`,
-          [challengeId, lab.id, Math.min(95, 70 + 10 * shared.length), chosen.get(lab.id), shared, source],
+          [challengeId, lab.id, matchScore(shared.length), chosen.get(lab.id), shared, source],
         );
       }
     }

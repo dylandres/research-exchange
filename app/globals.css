@@ -16,12 +16,58 @@
   --side-50: #fdf3f3;
 }
 
+/* The researcher side is dark: the zinc greys are flipped (light text, dark surfaces) and the
+   pale status tints become translucent, so components don't need dark: variants. */
 :root:has([data-side="researcher"]) {
-  --side: #4338ca;
-  --side-50: #eef2ff;
+  color-scheme: dark;
+  --side: #6366f1;
+  --side-50: rgb(99 102 241 / 0.18);
+  --color-zinc-50: #0f0f12;
+  --color-zinc-100: #1f1f23;
+  --color-zinc-200: #2e2e33;
+  --color-zinc-300: #3f3f46;
+  --color-zinc-400: #71717a;
+  --color-zinc-500: #a1a1aa;
+  --color-zinc-600: #c4c4cc;
+  --color-zinc-700: #d4d4d8;
+  --color-zinc-800: #e4e4e7;
+  --color-zinc-900: #f4f4f5;
+  --color-zinc-950: #fafafa;
+  --color-emerald-50: rgb(16 185 129 / 0.15);
+  --color-emerald-700: #6ee7b7;
+  --color-amber-50: rgb(245 158 11 / 0.14);
+  --color-amber-100: rgb(245 158 11 / 0.22);
+  --color-amber-200: rgb(245 158 11 / 0.35);
+  --color-amber-300: rgb(245 158 11 / 0.5);
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fcd34d;
+  --color-amber-900: #fde68a;
+  --color-sky-50: rgb(14 165 233 / 0.15);
+  --color-sky-700: #7dd3fc;
+  --color-violet-50: rgb(139 92 246 / 0.15);
+  --color-violet-700: #c4b5fd;
+  --color-blue-50: rgb(59 130 246 / 0.15);
+  --color-red-50: rgb(239 68 68 / 0.15);
+}
+
+/* Cards, and the few dark buttons and badges that sit under white text. */
+:root:has([data-side="researcher"]) .bg-white {
+  background-color: #18181b;
+}
+:root:has([data-side="researcher"]) :is(.bg-zinc-900, .bg-zinc-800, .hover\:bg-zinc-800:hover) {
+  background-color: #3f3f46;
+}
+:root:has([data-side="researcher"]) :is(.text-brand, .hover\:text-brand:hover) {
+  color: #a5b4fc;
+}
+:root:has([data-side="researcher"]) .bg-zinc-900\/40 {
+  background-color: rgb(0 0 0 / 0.6);
 }
 
 body {
   color: #18181b;
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+:root:has([data-side="researcher"]) body {
+  color: #f4f4f5;
 }

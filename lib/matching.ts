@@ -16,8 +16,10 @@ export const toLines = (value: string) =>
 
 export type LabMatch = { lab: Lab; sharedAreas: string[]; score: number; whyMatched: string };
 
-// A lab matches when it shares at least one research area with the challenge.
-// Score: 70 plus 10 per shared area, capped at 95. Best match first.
+// Score: 70 plus 10 per shared area, capped at 95.
+export const matchScore = (sharedAreas: number) => Math.min(95, 70 + 10 * sharedAreas);
+
+// A lab matches when it shares at least one research area with the challenge. Best match first.
 export function matchLabs(labs: Lab[], researchAreas: string[]): LabMatch[] {
   return labs
     .map((lab) => {
@@ -25,7 +27,7 @@ export function matchLabs(labs: Lab[], researchAreas: string[]): LabMatch[] {
       return {
         lab,
         sharedAreas,
-        score: Math.min(95, 70 + 10 * sharedAreas.length),
+        score: matchScore(sharedAreas.length),
         whyMatched: `Shares your work in ${sharedAreas.join(" and ")}.`,
       };
     })

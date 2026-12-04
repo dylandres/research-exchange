@@ -12,7 +12,7 @@ Source material (decks, docs, experiment sheets) is in the team Google Drive und
 
 ## Current scope
 
-A working demo, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the company and researcher side, and the avatar menu signs in as any of the 6 seed companies or 8 seed labs (default: Meridian Health and Dr. Alex Morgan's Applied AI Lab). Two seed matches start further along so a live demo can show every step (`seedPipeline` in `lib/demo-data.ts`): m8 (Parcel Loop and Prof. Reyes) just had its intro call, and m10 (Clause AI and Dr. Okafor) is a running project. Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
+A working demo, backed by Neon Postgres. There is no real auth: a "Demo view" switcher in the header toggles between the company and researcher side, and the avatar menu signs in as either of the 2 seed companies (Meridian Health, Clause AI) or 3 seed labs (Dr. Alex Morgan, Dr. Hannah Okafor, Dr. Michael Torres; default: Meridian Health and Dr. Morgan's Applied AI Lab). Two seed matches start further along so a live demo can show every step (`seedPipeline` in `lib/demo-data.ts`): m8 (Meridian Health and Dr. Okafor) just had its intro call, and m10 (Clause AI and Dr. Okafor) is a running project. Submitted challenges, expressions of interest, chat messages and intro-call invites are saved to the database.
 
 Screens (no longer tied to the mockups; each page does one job):
 

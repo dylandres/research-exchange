@@ -13,7 +13,7 @@ test.describe("My Challenges (company)", () => {
         }),
       });
     await expect(group.getByText("Your challenge", { exact: true })).toBeVisible();
-    await expect(group.getByText("Matched labs · 3")).toBeVisible();
+    await expect(group.getByText("Matched labs · 2")).toBeVisible();
   });
 
   test("lists every seed match under its challenge with its status", async ({ page }) => {
@@ -25,22 +25,22 @@ test.describe("My Challenges (company)", () => {
       }),
     });
     const rows = group.getByRole("link");
-    await expect(rows).toHaveCount(3);
+    // Changed Dec 4: two labs matched this challenge in the smaller seed.
+    await expect(rows).toHaveCount(2);
     // The lab that said yes comes first, then by score.
     await expect(rows.nth(0)).toContainText("Applied AI Lab");
-    await expect(rows.nth(0)).toContainText("95% match");
+    await expect(rows.nth(0)).toContainText("90% match");
     await expect(rows.nth(0)).toContainText("Interested");
     await expect(rows.nth(0)).toContainText("Hi Dylan, I saw your challenge");
-    await expect(rows.nth(1)).toContainText("88% match");
+    await expect(rows.nth(1)).toContainText("80% match");
     await expect(rows.nth(1)).toContainText("Notified");
-    await expect(rows.nth(2)).toContainText("82% match");
   });
 
   test("opens a match's own details and goes back", async ({ page }) => {
     await page.goto("/matches");
     await page.getByRole("link").filter({ hasText: "NYU Medical Imaging Lab" }).click();
     await expect(page).toHaveURL(/\/matches\/m2$/);
-    await expect(page.getByText("88% match").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("80% match").filter({ visible: true })).toBeVisible();
     await expect(page.getByText("Hi Dylan, I saw your challenge").filter({ visible: true })).toHaveCount(0);
     await page.getByRole("main").getByRole("link", { name: "My Challenges" }).click();
     await expect(page).toHaveURL(/\/matches$/);
@@ -55,7 +55,7 @@ test.describe("My Challenges (company)", () => {
   });
 
   test("shows not found for a match that isn't the company's", async ({ page }) => {
-    await page.goto("/matches/m4"); // Harbor Health's challenge, not Meridian's.
+    await page.goto("/matches/m4"); // Clause AI's challenge, not Meridian's.
     await expect(page.getByText(/could not be found|not found/i).first()).toBeVisible();
   });
 

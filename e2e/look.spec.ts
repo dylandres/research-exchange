@@ -28,8 +28,27 @@ test.describe("each side looks distinct", () => {
     const researcherAccent = await activeLinkColor(page);
 
     expect(companyAccent).toBe("rgb(179, 27, 27)");
-    expect(researcherAccent).toBe("rgb(67, 56, 202)");
+    // Changed Dec 4: the researcher side is dark, so its accent text is a lighter indigo.
+    expect(researcherAccent).toBe("rgb(165, 180, 252)");
     expect(await logoColor(page)).toBe(companyLogo); // the logo stays red on both sides
+  });
+
+  // New Dec 4: the researcher side is dark mode; the company side stays light.
+  test("the researcher side is dark", async ({ page }) => {
+    const background = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    await page.goto("/matches");
+    const companyBackground = await background("body");
+    await asRole(page, "researcher");
+    await page.goto("/challenges");
+    await expect(page.getByRole("heading", { name: "New Matches", level: 1 })).toBeVisible();
+    expect(await background("body")).toBe("rgb(15, 15, 18)");
+    expect(companyBackground).not.toBe("rgb(15, 15, 18)");
+    expect(await background("main section")).toBe("rgb(24, 24, 27)");
+    expect(await page.locator("body").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(244, 244, 245)");
   });
 
   test("required marks stay red on the researcher side", async ({ page }) => {

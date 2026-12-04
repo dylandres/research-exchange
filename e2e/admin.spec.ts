@@ -50,7 +50,7 @@ test("with review on, only the labs the team sends it to see the challenge", asy
   await asRole(page, "researcher");
   await page.goto("/challenges");
   await expect(newMatchCard(page, "Explain triage scores")).toHaveCount(0);
-  await expect(navBadge(page, "New Matches")).toHaveText("2");
+  await expect(navBadge(page, "New Matches")).toHaveText("1"); // Changed Dec 4: smaller seed
 
   // The team keeps Dr. Morgan's lab, edits the note, and drops the other suggestion.
   await signIn(page);
@@ -73,7 +73,7 @@ test("with review on, only the labs the team sends it to see the challenge", asy
   await expect(newMatchCard(page, "Explain triage scores")).toContainText(
     "Dr. Morgan's interpretability work fits this well.",
   );
-  await expect(navBadge(page, "New Matches")).toHaveText("3");
+  await expect(navBadge(page, "New Matches")).toHaveText("2");
 
   await asRole(page, "researcher", "nyu-med-imaging");
   await page.goto("/challenges");
@@ -95,7 +95,7 @@ test("a challenge no lab fits can be matched by hand", async ({ page, db }) => {
   const card = page.getByRole("region", { name: "Stronger battery materials" });
   await expect(card).toContainText("Find researchers by hand");
   await expect(card.getByRole("button", { name: /Send to/ })).toBeDisabled();
-  await card.getByRole("checkbox", { name: /Columbia/ }).check();
+  await card.getByRole("checkbox", { name: /Language Technologies Lab/ }).check();
   await expect(card.getByRole("button", { name: "Send to 1 lab" })).toBeDisabled(); // needs a note
   await card.getByLabel(/Why matched/).fill("Robust models for secure materials data.");
   await card.getByRole("button", { name: "Send to 1 lab" }).click();
@@ -105,7 +105,7 @@ test("a challenge no lab fits can be matched by hand", async ({ page, db }) => {
     `SELECT m.lab_id, m.status FROM matches m JOIN challenges c ON c.id = m.challenge_id
      WHERE c.title = 'Stronger battery materials'`,
   );
-  expect(rows).toEqual([{ lab_id: "columbia-vision", status: "notified" }]);
+  expect(rows).toEqual([{ lab_id: "ct-language", status: "notified" }]);
 });
 
 test("a lab can't open or answer a match still in review", async ({ page, db }) => {

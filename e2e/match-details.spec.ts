@@ -9,7 +9,7 @@ test.describe("Match Details (company)", () => {
 
   test("shows the lab that expressed interest and why it matched", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Applied AI Lab" })).toBeVisible();
-    await expect(page.getByText("95% match")).toBeVisible();
+    await expect(page.getByText("90% match")).toBeVisible();
     // Changed Dec 3: the status pill is gone; the chat banner and progress strip say where it stands.
     await expect(page.getByText("Dr. Morgan expressed interest in your challenge")).toBeVisible();
     await expect(page.getByText("Dr. Morgan expressed interest in your challenge")).toBeVisible();
@@ -103,12 +103,16 @@ test.describe("Match Details before the lab says yes (company)", () => {
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Schedule Intro Call" })).toBeDisabled();
     await expect(page.getByText("You can propose a time once Dr. Torres says yes.")).toBeVisible();
-    await expect(page.getByRole("list", { name: "Progress" }).locator('[aria-current="step"]')).toContainText("Matched");
+    await expect(page.getByRole("list", { name: "Progress" }).locator('[aria-current="step"]')).toContainText(
+      "Matched",
+    );
   });
 
-  test("uses the lab lead's own title", async ({ page }) => {
-    await page.goto("/matches/m3");
-    await expect(page.getByText("Waiting for Prof. Kim to respond")).toBeVisible();
+  test("uses the lab lead's own title", async ({ page, db }) => {
+    // Changed Dec 4: every seed lead is "Dr.", so give one a different title.
+    await db.sql(`UPDATE labs SET lead = 'Prof. Michael Torres' WHERE id = 'nyu-med-imaging'`);
+    await page.goto("/matches/m2");
+    await expect(page.getByText("Waiting for Prof. Torres to respond")).toBeVisible();
   });
 });
 
